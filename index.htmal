@@ -1,0 +1,2211 @@
+<!DOCYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Até o Último Homem — Biografia de Desmond T. Doss (88 Páginas)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Open+Sans:ital,wght@0,400;1,400&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-white: #ffffff;
+      --ink-primary: #1b1e23;
+      --ink-secondary: #4c525a;
+      --ink-muted: #767d87;
+      --border-soft: #e5e7eb;
+      --accent-gold: #b8863b;
+      --accent-crimson: #8f2419;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-white);
+      color: var(--ink-primary);
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Barra superior posicionada à esquerda/centro para nunca colidir com menus flutuantes no canto direito */
+    .reader-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: rgba(255, 255, 255, 0.97);
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 110px 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      backdrop-filter: blur(4px);
+    }
+
+    .topbar-brand {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 10.5pt;
+      color: var(--ink-secondary);
+      margin-right: 8px;
+    }
+
+    .btn {
+      background-color: #ffffff;
+      color: var(--ink-primary);
+      border: 1px solid var(--border-soft);
+      padding: 7px 14px;
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 10pt;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      border-color: var(--ink-secondary);
+      background-color: #f8f9fa;
+    }
+
+    .btn-primary {
+      background-color: var(--accent-crimson);
+      color: #ffffff;
+      border-color: var(--accent-crimson);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: #741c13;
+      border-color: #741c13;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .page-jump-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 10pt;
+      color: var(--ink-secondary);
+    }
+
+    .page-jump-input {
+      width: 54px;
+      padding: 5px 6px;
+      text-align: center;
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      font-family: 'Open Sans', sans-serif;
+      font-size: 10pt;
+      color: var(--ink-primary);
+      background: #ffffff;
+    }
+
+    /* Sumário lateral */
+    .toc-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100vh;
+      width: 350px;
+      max-width: 90vw;
+      background-color: #ffffff;
+      border-right: 1px solid var(--border-soft);
+      z-index: 120;
+      transform: translateX(-100%);
+      transition: transform 0.26s ease;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 6px 0 28px rgba(0, 0, 0, 0.08);
+    }
+
+    .toc-drawer.open {
+      transform: translateX(0);
+    }
+
+    .toc-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .toc-header span {
+      font-family: 'Playfair Display', serif;
+      font-size: 16pt;
+      font-weight: 600;
+    }
+
+    .toc-list {
+      overflow-y: auto;
+      padding: 14px 24px 36px;
+      list-style: none;
+    }
+
+    .toc-item {
+      border-bottom: 1px solid #f2f3f5;
+    }
+
+    .toc-link {
+      width: 100%;
+      background: none;
+      border: none;
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-size: 10.5pt;
+      color: var(--ink-primary);
+    }
+
+    .toc-link:hover {
+      color: var(--accent-crimson);
+    }
+
+    .toc-page-num {
+      font-family: 'Lato', sans-serif;
+      font-size: 9.5pt;
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    /* Palco de Leitura */
+    .book-stage {
+      background-color: #ffffff;
+      min-height: calc(100vh - 122px);
+      padding: 32px 20px 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .book-page {
+      width: 100%;
+      max-width: 750px;
+      min-height: 850px;
+      background-color: #ffffff;
+      border: 1px solid var(--border-soft);
+      padding: 64px 74px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    /* CAPA COLORIDA ESTILO PÔSTER PARA DASHBOARD */
+    .book-page.cover-hero {
+      padding: 52px 58px;
+      border: none;
+      color: #fffaf2;
+      background:
+        radial-gradient(circle at 75% 22%, rgba(245, 168, 67, 0.42), transparent 52%),
+        linear-gradient(155deg, #1b0a08 0%, #5c1910 38%, #a63a17 72%, #d6812c 100%);
+      box-shadow: 0 14px 36px rgba(45, 14, 10, 0.18);
+      overflow: hidden;
+    }
+
+    .cover-top-strip {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 9.5pt;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #f7d99c;
+      border-bottom: 1px solid rgba(247, 217, 156, 0.28);
+      padding-bottom: 12px;
+      margin-bottom: 26px;
+    }
+
+    .cover-photo-frame {
+      width: 100%;
+      height: 290px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 170, 0.35);
+      margin-bottom: 28px;
+      position: relative;
+      background-color: #2b110c;
+    }
+
+    .cover-photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+      filter: contrast(1.08) sepia(0.28) brightness(0.92);
+      display: block;
+    }
+
+    .cover-photo-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(38, 12, 8, 0.78) 0%, rgba(38, 12, 8, 0.05) 60%);
+    }
+
+    .cover-photo-caption {
+      position: absolute;
+      bottom: 12px;
+      left: 16px;
+      right: 16px;
+      font-family: 'Lato', sans-serif;
+      font-size: 9pt;
+      color: #f5dfc0;
+      letter-spacing: 0.03em;
+    }
+
+    .cover-bio-word {
+      font-family: 'Lato', sans-serif;
+      font-weight: 700;
+      font-size: 25pt;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: #f7c86d;
+      margin-bottom: 8px;
+      text-align: left;
+    }
+
+    /* 1. Título Principal: Playfair Display (24pt a 32pt) */
+    .title-cover {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 32pt;
+      line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .title-main {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 25pt;
+      line-height: 1.22;
+      color: var(--ink-primary);
+      margin-bottom: 10px;
+      text-align: left;
+    }
+
+    /* 2. Subtítulo / Subtexto: Lato Regular (14pt a 16pt), sem negrito exagerado */
+    .subtitle-cover {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 15.5pt;
+      line-height: 1.45;
+      color: #f7e6cf;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .subtitle-main {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 14.5pt;
+      line-height: 1.4;
+      color: var(--ink-secondary);
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .cover-desc {
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-size: 11.5pt;
+      line-height: 1.5;
+      color: #f2dec5;
+      text-align: left;
+      margin-bottom: 20px;
+    }
+
+    .cover-footer-bar {
+      border-top: 1px solid rgba(247, 217, 156, 0.3);
+      padding-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: 'Lato', sans-serif;
+      font-size: 9.5pt;
+      color: #f6d8a8;
+    }
+
+    /* Contracapa colorida em harmonia */
+    .book-page.backcover-hero {
+      padding: 60px 64px;
+      border: none;
+      color: #fffaf2;
+      background: linear-gradient(160deg, #1b0a08 0%, #4d1710 55%, #8a3316 100%);
+    }
+
+    .page-running-head {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 9pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 26px;
+      border-bottom: 1px solid #f0f1f3;
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .page-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rule-accent {
+      width: 54px;
+      height: 2px;
+      background-color: var(--accent-gold);
+      margin-bottom: 22px;
+    }
+
+    /* 3. Texto Corrido: Open Sans Regular, 11pt/12pt, alinhado à esquerda, entrelinha 1.5 */
+    .body-text p {
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-size: 11.5pt;
+      line-height: 1.5;
+      color: var(--ink-primary);
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    /* Imagens históricas reais nas páginas */
+    .media-figure {
+      margin: 6px 0 22px;
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      overflow: hidden;
+      background-color: #fafafa;
+    }
+
+    .media-figure img {
+      width: 100%;
+      max-height: 270px;
+      object-fit: cover;
+      object-position: center 25%;
+      display: block;
+    }
+
+    .media-caption {
+      padding: 10px 14px;
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 9.5pt;
+      line-height: 1.4;
+      color: var(--ink-secondary);
+      border-top: 1px solid var(--border-soft);
+      background-color: #ffffff;
+      text-align: left;
+    }
+
+    /* Quadros de curiosidade para tornar a leitura envolvente */
+    .callout-box {
+      margin: 14px 0 18px;
+      padding: 16px 20px;
+      border-left: 3px solid var(--accent-crimson);
+      background-color: #fcfaf7;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .callout-label {
+      font-family: 'Lato', sans-serif;
+      font-weight: 700;
+      font-size: 9pt;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+      margin-bottom: 6px;
+    }
+
+    .callout-box p {
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-size: 11pt;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      text-align: left;
+      margin: 0;
+    }
+
+    .quote-block {
+      margin: 18px 0;
+      padding: 12px 0 12px 18px;
+      border-left: 2px solid var(--accent-gold);
+    }
+
+    .quote-block p {
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-style: italic;
+      font-size: 11.5pt;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      text-align: left;
+      margin-bottom: 6px;
+    }
+
+    .quote-author {
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 9.5pt;
+      color: var(--ink-muted);
+    }
+
+    .clean-list {
+      list-style: none;
+      margin-top: 6px;
+    }
+
+    .clean-list li {
+      font-family: 'Open Sans', sans-serif;
+      font-weight: 400;
+      font-size: 11.5pt;
+      line-height: 1.5;
+      color: var(--ink-primary);
+      padding: 8px 0;
+      border-bottom: 1px solid #f2f3f5;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      text-align: left;
+    }
+
+    .clean-list li span.muted {
+      color: var(--ink-muted);
+      flex-shrink: 0;
+    }
+
+    .page-footer {
+      margin-top: 26px;
+      padding-top: 12px;
+      border-top: 1px solid #f0f1f3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'Lato', sans-serif;
+      font-weight: 400;
+      font-size: 9.5pt;
+      color: var(--ink-muted);
+    }
+
+    /* Barra inferior */
+    .reader-bottombar {
+      position: sticky;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.97);
+      border-top: 1px solid var(--border-soft);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .progress-track {
+      width: 200px;
+      height: 4px;
+      background-color: #eceef1;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--accent-crimson);
+      width: 1.13%;
+      transition: width 0.25s ease;
+    }
+
+    body.all-pages-mode .reader-bottombar {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .reader-topbar {
+        padding: 10px 14px;
+      }
+      .book-page {
+        padding: 36px 26px;
+        min-height: 700px;
+      }
+      .book-page.cover-hero {
+        padding: 32px 24px;
+      }
+      .cover-bio-word {
+        font-size: 18pt;
+        letter-spacing: 0.24em;
+      }
+      .title-cover { font-size: 26pt; }
+      .title-main { font-size: 24pt; }
+      .subtitle-cover { font-size: 14.5pt; }
+      .subtitle-main { font-size: 14pt; }
+      .progress-track { width: 110px; }
+    }
+
+    @media print {
+      .reader-topbar, .reader-bottombar, .toc-drawer {
+        display: none !important;
+      }
+      .book-stage {
+        padding: 0;
+        display: block;
+      }
+      .book-page {
+        border: none;
+        max-width: 100%;
+        min-height: 98vh;
+        margin: 0;
+        padding: 18mm 20mm;
+        page-break-after: always;
+        break-after: page;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="reader-topbar">
+    <button class="btn" id="btnToc">☰ Sumário</button>
+    <span class="topbar-brand">Até o Último Homem · Biografia</span>
+    <div class="page-jump-wrap">
+      <span>Pág.</span>
+      <input type="number" id="pageInput" class="page-jump-input" min="1" max="88" value="1" aria-label="Ir para página" />
+      <span>de 88</span>
+    </div>
+    <button class="btn" id="btnMode">Ver Todas (88)</button>
+    <button class="btn btn-primary" id="btnDownloadPdf">⬇ Baixar PDF (88 Págs)</button>
+  </header>
+
+  <aside class="toc-drawer" id="tocDrawer" aria-label="Sumário do livro">
+    <div class="toc-header">
+      <span>Sumário</span>
+      <button class="btn" id="btnCloseToc">Fechar</button>
+    </div>
+    <ul class="toc-list" id="tocList"></ul>
+  </aside>
+
+  <main class="book-stage" id="bookStage"></main>
+
+  <footer class="reader-bottombar">
+    <button class="btn" id="btnPrev">← Anterior</button>
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <button class="btn" id="btnNext">Próxima →</button>
+    <button class="btn btn-primary" id="btnDownloadPdfBottom">⬇ Baixar PDF</button>
+  </footer>
+
+  <script>
+    // Banco de imagens históricas reais (Wikimedia Commons - Domínio Público / CC)
+    const IMG = {
+      dossMaeda: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/8/86/Doss_Maeda.jpg',
+        caption: 'Foto real (4 de maio de 1945): Desmond T. Doss no alto da Escarpa Maeda (Hacksaw Ridge), em Okinawa, durante os dias mais sangrentos da batalha.'
+      },
+      dossPortrait: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/7/71/DossDesmondT_USArmy.jpg',
+        caption: 'Retrato oficial de Desmond Thomas Doss pelo Exército dos Estados Unidos (1945).'
+      },
+      dossOkinawaBag: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/a/aa/Desmond_Doss_in_Okinawa.jpg',
+        caption: 'Foto real em Okinawa (1945): Desmond Doss carregando no pescoço apenas sua bolsa de primeiros socorros — nenhuma arma.'
+      },
+      dossTruman: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/9/91/Desmond_Doss_CMH_award.jpg',
+        caption: '12 de outubro de 1945: O presidente Harry S. Truman entrega a Medalha de Honra a Desmond Doss na Casa Branca.'
+      },
+      maedaRidge: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/6/62/MAEDA_ESCARPMENT_viewed_from_east_end_of_Kakazu_Ridge.jpg',
+        caption: 'Registro militar real de 25 de abril de 1945: vista da Escarpa Maeda (Hacksaw Ridge) tomada sob artilharia em Okinawa.'
+      },
+      urasoeTunnel: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Urasoe_Tunnel_Exit.jpg',
+        caption: 'Entrada real de túnel fortificado na crista de Urasoe (Hacksaw Ridge), onde soldados japoneses emboscavam as tropas aliadas.'
+      },
+      okinawaDeathValley: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/6/6b/Okinawa%2C_10_May_1945_%287118575699%29.jpg',
+        caption: 'Okinawa, 10 de maio de 1945: Fuzileiro corre sob chuva de metralhadoras no chamado “Vale da Morte”, onde mais de 125 americanos caíram em apenas 8 horas.'
+      },
+      okinawaFlame: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/3/3d/Okinawa%2C_May_1945_%287118576251%29.jpg',
+        caption: 'Maio de 1945, Okinawa: Soldado observa tanque lança-chamas atacando casamatas japonesas no front.'
+      },
+      okinawaRuins: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/6/6c/Marine-patrol-okinawa-1945.jpg',
+        caption: 'Ruínas devastadas de Naha, Okinawa (1945): o cenário de destruição total enfrentado pelos combatentes e socorristas.'
+      },
+      bucknerLast: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/f/f4/Last_picture_of_LtGen._Buckner_at_Okinawa.jpg',
+        caption: 'Okinawa, 18 de junho de 1945: última foto do Ten.-Gen. Simon Bolivar Buckner Jr., morto em combate poucas horas depois por fogo de artilharia.'
+      },
+      guamBombard: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/c/c3/Pre-invasion_bombardment_of_Guam_on_14_July_1944.jpg',
+        caption: '14 de julho de 1944: Bombardeio naval preparando o desembarque na Batalha de Guam, onde Desmond ganhou sua primeira Estrela de Bronze.'
+      },
+      guamTanks: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/9/9b/Burning_tanks_in_Yigo_during_the_Battle_of_Guam_1944_%2849481773263%29.jpg',
+        caption: 'Batalha de Guam (1944): Blindados em chamas após fogo antitanque perto de Yigo.'
+      },
+      leyteGulf: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/9/9e/80-G-288099_Battle_of_Leyte_Gulf%2C_October_1944.jpg',
+        caption: 'Outubro de 1944: Combate feroz na campanha de Leyte, nas Filipinas, antes do desembarque das divisões de infantaria.'
+      },
+      dossMemorial: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/9/9f/Desmond_Doss_Memorial_-_panoramio.jpg',
+        caption: 'Memorial dedicado a Desmond T. Doss, preservando o testemunho do socorrista que salvou dezenas sem disparar um tiro.'
+      },
+      dossHall: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/9/91/Doss_Hall_renaming_ceremony.jpg',
+        caption: 'Cerimônia oficial no Centro Médico Walter Reed (2008), batizando o prédio de acolhimento aos feridos como Doss Memorial Hall.'
+      },
+      garfield: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/b/bf/Andrew_Garfield_by_Gage_Skidmore_%28cropped%29.jpg',
+        caption: 'Andrew Garfield, indicado ao Oscar por sua interpretação visceral e humana de Desmond Doss em Até o Último Homem.'
+      },
+      gibson: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/5/58/Mel_Gibson_Cannes_2016.jpg',
+        caption: 'Mel Gibson em 2016, ano de lançamento de Até o Último Homem, marcando seu retorno triunfal à direção após dez anos.'
+      },
+      castEvent: {
+        url: 'https://upload.wikimedia.org/wikipedia/commons/4/4d/Hacksaw_Ridge_Cast_%2830703712531%29_%28cropped%29.jpg',
+        caption: 'Mel Gibson, Vince Vaughn (Sargento Howell) e Luke Bracey (Smitty) no evento de lançamento do filme em novembro de 2016.'
+      }
+    };
+
+    const PAGES = [
+      // 1 - CAPA COLORIDA
+      {
+        num: 1,
+        type: 'cover',
+        image: IMG.dossMaeda,
+        title: 'Até o Último Homem',
+        subtitle: 'A história real do soldado Desmond T. Doss e os segredos do filme vencedor do Oscar',
+        paragraphs: [
+          'Do nascimento em Lynchburg, em 1919, ao penhasco sangrento de Okinawa em 1945: a jornada inacreditável do único homem que enfrentou a Segunda Guerra Mundial sem armas — e voltou como lenda.'
+        ]
+      },
+      // 2
+      {
+        num: 2,
+        running: 'Até o Último Homem · Abertura',
+        title: 'Um Herói Sem Fuzil',
+        subtitle: 'Por que esta biografia prende a atenção do começo ao fim',
+        image: IMG.dossPortrait,
+        paragraphs: [
+          'Imagine subir uma parede de pedra sob tiros de metralhadora, cercado por explosões e corpos caídos na lama, carregando apenas uma bolsa de ataduras e uma Bíblia de bolso. Parece roteiro inventado por Hollywood, mas aconteceu de verdade.',
+          'Neste livro de 88 páginas, você acompanha lado a lado a biografia real de Desmond Thomas Doss (1919–2006) e os bastidores do filme Até o Último Homem, com fotos originais da Segunda Guerra Mundial.'
+        ]
+      },
+      // 3
+      {
+        num: 3,
+        running: 'Folha de Rosto',
+        title: 'Até o Último Homem: A Biografia',
+        subtitle: 'Vida de Desmond T. Doss & Análise Completa do Filme (2016)',
+        paragraphs: [
+          'Obra biográfica ilustrada dedicada ao cabo Desmond Thomas Doss — nascido em 7 de fevereiro de 1919, em Lynchburg, Virgínia — primeiro objetor de consciência da história dos Estados Unidos condecorado com a Medalha de Honra.',
+          'Inclui registros documentais das batalhas de Guam, Leyte e Okinawa, fotos reais de arquivo militar americano e o guia definitivo separando fato histórico de adaptação cinematográfica.'
+        ],
+        callout: {
+          label: 'Destaques desta edição',
+          text: '18 fotografias históricas verificadas da 2ª Guerra e dos bastidores de 2016, quadros curiosos de combate, linha do tempo completa e citação oficial da Casa Branca.'
+        }
+      },
+      // 4
+      {
+        num: 4,
+        running: 'Dados Editoriais',
+        title: 'Guia de Leitura',
+        subtitle: 'Como este livro virtual está organizado',
+        paragraphs: [
+          'Parte I (Páginas 9 a 49): A vida completa de Desmond Doss — nascimento, infância difícil, amor com Dorothy, perseguição no quartel, resgates no Pacífico, Hacksaw Ridge e os desafios do pós-guerra.',
+          'Parte II (Páginas 50 a 74): A história do filme Até o Último Homem, a visão de Mel Gibson, a atuação de Andrew Garfield e tudo o que mudou entre a realidade e o cinema.',
+          'Parte III (Páginas 75 a 88): Legado, documentos oficiais, condecorações, cronologia e encerramento.'
+        ]
+      },
+      // 5
+      {
+        num: 5,
+        running: 'Dedicatória & Epígrafe',
+        title: 'A Voz no Meio da Fumaça',
+        subtitle: 'Em homenagem aos que salvaram vidas quando o mundo desabava',
+        paragraphs: [
+          'Quando dezenas de soldados recuaram sangrando pelo paredão de Okinawa e o campo ficou coberto por mortos e feridos, um único jovem voltou para a escuridão repetindo a mesma prece sem parar.'
+        ],
+        quote: {
+          text: '“Senhor, por favor, ajude-me a salvar mais um.”',
+          author: 'Oração de Desmond T. Doss durante 12 horas seguidas na Escarpa Maeda, maio de 1945.'
+        }
+      },
+      // 6
+      {
+        num: 6,
+        running: 'Sumário · Parte I',
+        title: 'Sumário (Parte I)',
+        subtitle: 'A história real de Desmond Thomas Doss (1919–2006)',
+        list: [
+          ['Prefácio — O Paradoxo da Coragem', 'Pág. 8'],
+          ['Capítulo 1 — O Nascimento em Lynchburg (1919–1939)', 'Pág. 9'],
+          ['Capítulo 2 — Vocação, Dorothy e Alistamento (1940–1942)', 'Pág. 16'],
+          ['Capítulo 3 — O Inferno no Treinamento (1942–1943)', 'Pág. 22'],
+          ['Capítulo 4 — Batismo de Fogo: Guam e Leyte (1944–1945)', 'Pág. 28'],
+          ['Capítulo 5 — Hacksaw Ridge: O Milagre de Okinawa (1945)', 'Pág. 34'],
+          ['Capítulo 6 — Medalha de Honra e Pós-Guerra (1945–2006)', 'Pág. 43']
+        ]
+      },
+      // 7
+      {
+        num: 7,
+        running: 'Sumário · Parte II',
+        title: 'Sumário (Parte II)',
+        subtitle: 'O filme Até o Último Homem, comparações e documentos',
+        list: [
+          ['Capítulo 7 — Do Documentário ao Cinema (2004–2016)', 'Pág. 50'],
+          ['Capítulo 8 — Análise do Filme e Vitórias no Oscar', 'Pág. 56'],
+          ['Capítulo 9 — Realidade vs. Cinema: Fatos e Adaptações', 'Pág. 64'],
+          ['Capítulo 10 — Legado de Coragem e Consciência', 'Pág. 75'],
+          ['Apêndice I — Decreto da Medalha de Honra (1945)', 'Pág. 81'],
+          ['Apêndice II — Cronologia & Ficha Técnica do Filme', 'Pág. 82'],
+          ['Posfácio, Fontes e Contracapa', 'Pág. 86']
+        ]
+      },
+      // 8
+      {
+        num: 8,
+        running: 'Prefácio',
+        title: 'O Paradoxo da Coragem',
+        subtitle: 'Por que um homem sem arma assustava mais os generais do que o inimigo',
+        paragraphs: [
+          'Em 1945, a guerra no Pacífico era um moedor de carne humana. Soldados morriam de disenteria, calor sufocante, emboscadas em cavernas e chuvas de morteiros. Nesse ambiente, a ideia de um recruta subir ao front sem fuzil parecia suicídio — ou loucura.',
+          'Desmond T. Doss não era um fanático alheio à realidade; ele sentia medo como qualquer rapaz de vinte e poucos anos. Sua diferença estava na certeza inegociável de que salvar uma vida vale mais do que destruir cem.'
+        ],
+        callout: {
+          label: 'Número Real',
+          text: 'Dos mais de 16 milhões de americanos que serviram na Segunda Guerra Mundial, apenas 431 receberam a Medalha de Honra. Só um deles se recusou a tocar em uma arma: Desmond Doss.'
+        }
+      },
+      // CAPÍTULO 1 (9-15)
+      {
+        num: 9,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'Capítulo 1: 7 de Fevereiro de 1919',
+        subtitle: 'O nascimento de Desmond Thomas Doss na Virgínia',
+        paragraphs: [
+          'Desmond Thomas Doss nasceu no dia 7 de fevereiro de 1919, em Lynchburg, Virgínia, apenas três meses após o fim da Primeira Guerra Mundial. Veio ao mundo em uma casa simples de madeira em Fairview Heights, onde o dinheiro era curto, mas o trabalho começava antes do sol nascer.',
+          'Seu pai, William Thomas Doss, era carpinteiro e carregava fantasmas profundos das trincheiras da França. Sua mãe, Bertha Edward Doss, trabalhava duro em uma fábrica de calçados para que nunca faltasse pão na mesa.'
+        ],
+        callout: {
+          label: 'Registro de Nascimento',
+          text: 'Nome completo: Desmond Thomas Doss · Nascimento: 07/02/1919 · Local: Lynchburg, Virgínia, EUA · Pais: William Thomas Doss e Bertha Edward Doss.'
+        }
+      },
+      {
+        num: 10,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'Uma Casa de Contrastes',
+        subtitle: 'Entre os traumas de guerra do pai e a ternura firme da mãe',
+        paragraphs: [
+          'Desmond cresceu entre dois irmãos: a irmã mais velha, Audrey, e o irmão caçula, Harold. Enquanto Bertha ensinava doçura, oração e disciplina cristã, Tom Doss afundava em crises de depressão pós-guerra e alcoolismo.',
+          'Para os filhos, o humor imprevisível do pai tornava o ambiente tenso. Ainda menino, Desmond aprendeu a observar o silêncio das pessoas, a proteger a mãe e a perceber o estrago invisível que a guerra deixa dentro de quem sobrevive.'
+        ]
+      },
+      {
+        num: 11,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'O Quadro na Parede',
+        subtitle: 'A fé adventista e o sexto mandamento gravado na alma',
+        paragraphs: [
+          'Bertha educou os três filhos na Igreja Adventista do Sétimo Dia. Na parede da sala havia uma ilustração colorida dos Dez Mandamentos. O jovem Desmond parava diante da gravura do sexto mandamento: “Não matarás”.',
+          'A gravura mostrava Caim diante do corpo sem vida de Abel. Aquela imagem impressionou tanto o garoto que ele se perguntava como alguém poderia tirar a vida de um irmão. A guarda do sábado e a alimentação vegetariana também moldaram sua saúde e disciplina.'
+        ]
+      },
+      {
+        num: 12,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'A Noite da Arma Escondida',
+        subtitle: 'O trauma doméstico que selou uma promessa para a vida toda',
+        paragraphs: [
+          'Em uma noite sombria da infância, Tom Doss bebeu além da conta e começou uma discussão violenta com um cunhado dentro de casa, sacando um revólver em fúria. O pânico tomou conta dos quartos.',
+          'Bertha enfrentou o marido, arrancou a arma dele e entregou-a a Desmond gritando para que corresse para longe. O menino disparou dois quarteirões pela escuridão até esconder o revólver. Ao ver a polícia levar o pai algemado, jurou a Deus que nunca mais tocaria em uma arma.'
+        ],
+        callout: {
+          label: 'Fato Real vs. Filme',
+          text: 'Diferente do filme (onde Tom aponta a arma para Bertha), na realidade a briga foi contra o tio materno de Desmond — mas o juramento feito naquela noite foi 100% real.'
+        }
+      },
+      {
+        num: 13,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'O Tijolo e o Susto com Harold',
+        subtitle: 'Quando uma briga de irmãos quase terminou em tragédia',
+        paragraphs: [
+          'Em 1929, durante uma briga infantil comum, Desmond perdeu a paciência e atirou um tijolo que atingiu em cheio a cabeça do irmão caçula, Harold. O sangue escorreu rápido pelo rosto do menino.',
+          'Desmond entrou em desespero, chorando e pedindo a Deus que salvasse o irmão. Quando Harold se recuperou sem sequelas graves, o episódio tornou-se o segundo divisor de águas: suas mãos jamais seriam usadas para ferir.'
+        ]
+      },
+      {
+        num: 14,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'Escola Interrompida na Crise de 29',
+        subtitle: 'O trabalho pesado desde cedo na madeireira da cidade',
+        paragraphs: [
+          'A Grande Depressão atingiu a Virgínia com desemprego e miséria. Desmond só conseguiu estudar até a oitava série na pequena escola adventista de Park Avenue, em Lynchburg.',
+          'Sem opção, empregou-se ainda adolescente na madeireira Lynchburg Lumber Company. Carregando toras sob sol e chuva, ganhou mãos calejadas, fôlego de aço e o hábito de entregar quase todo o pagamento para sustentar sua mãe.'
+        ]
+      },
+      {
+        num: 15,
+        running: 'Capítulo 1 · As Raízes em Lynchburg',
+        title: 'Cinco Quilômetros a Pé Por Um Desconhecido',
+        subtitle: 'A generosidade antes mesmo de vestir o uniforme',
+        paragraphs: [
+          'Muito antes de ouvir o som de tiros no Pacífico, Desmond já arriscava o próprio esforço para salvar vidas. Certa tarde, o rádio anunciou um acidente grave na rodovia Route 29 pedindo sangue urgente para uma mulher à beira da morte.',
+          'Sem carro e sem dinheiro para ônibus, o jovem caminhou quase cinco quilômetros até o hospital, doou sangue e voltou a pé. Dois dias depois, ao ouvir que a paciente precisava de outra transfusão, fez exatamente o mesmo percurso.'
+        ]
+      },
+      // CAPÍTULO 2 (16-21)
+      {
+        num: 16,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: 'Capítulo 2: O Ataque a Pearl Harbor',
+        subtitle: 'De carpinteiro naval em Newport News ao chamado da guerra',
+        paragraphs: [
+          'Aos vinte e poucos anos, Desmond mudou-se para o litoral da Virgínia para trabalhar como carpinteiro naval no gigantesco estaleiro de Newport News, ajudando a construir e reparar navios da frota americana.',
+          'Na manhã de domingo de 7 de dezembro de 1941, caças japoneses bombardearam Pearl Harbor, matando mais de 2.400 americanos. Na segunda-feira seguinte, o país inteiro respirou guerra.'
+        ]
+      },
+      {
+        num: 17,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: 'Por Que Ele Recusou Ficar Seguro',
+        subtitle: 'O direito legal de evitar o front que Desmond jogou fora',
+        paragraphs: [
+          'Por atuar em um estaleiro vital para a Marinha, Desmond Doss tinha isenção garantida do alistamento militar. Bastava assinar um papel para passar toda a Segunda Guerra longe de balas e bombas.',
+          'Ele recusou. Sentia que não seria justo outros rapazes da sua idade morrerem pela liberdade enquanto ele ficava protegido em casa. Queria ir para o pior lugar da guerra — mas na condição de socorrista desarmado.'
+        ]
+      },
+      {
+        num: 18,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: 'Dorothy Pauline Schutte',
+        subtitle: 'O amor verdadeiro nascido dentro da igreja em Lynchburg',
+        paragraphs: [
+          'Na vida real, Desmond conheceu Dorothy Schutte na própria igreja adventista de Lynchburg, quando a jovem trabalhava vendendo livros religiosos na região. A simplicidade direta do rapaz chamou sua atenção imediatamente.',
+          'Anos mais tarde, Dorothy resumiria sua escolha sem rodeios: “Ele era um bom cristão, sincero e gentil. Eu olhei para ele e soube que podia confiar minha vida a esse homem.”'
+        ],
+        quote: {
+          text: '“Não era preciso muito dinheiro para ser feliz ao lado do Desmond; bastava saber que ele nunca mentia para Deus nem para mim.”',
+          author: 'Depoimento atribuído a Dorothy Schutte sobre os primeiros anos do casal.'
+        }
+      },
+      {
+        num: 19,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: '1º de Abril de 1942: Alistamento',
+        subtitle: '“Cooperador consciente” — a distinção que mudou sua história',
+        paragraphs: [
+          'Desmond alistou-se oficialmente em 1º de abril de 1942. Os formulários do Exército carimbaram-no como “objetor de consciência”, rótulo que ele detestava por soar como recusa covarde ao dever cívico.',
+          'Ele inventou seu próprio termo: “cooperador consciente”. Dizia aos sargentos: “Estou pronto para marchar, carregar feridos e morrer pela bandeira, mas não vou matar ninguém.”'
+        ]
+      },
+      {
+        num: 20,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: 'Casamento e a Bíblia de Bolso',
+        subtitle: '17 de agosto de 1942: a despedida antes do embarque',
+        paragraphs: [
+          'Em 17 de agosto de 1942, sabendo que o treinamento militar logo o levaria para o outro lado do mundo, Desmond e Dorothy casaram-se em uma cerimônia simples e emocionante.',
+          'De presente, Dorothy entregou-lhe uma pequena Bíblia de bolso preta com uma dedicatória escrita à mão: “Se não nos encontrarmos mais nesta terra, temos a certeza de um feliz encontro no céu.” Aquela Bíblia viajaria dentro do bolso de seu uniforme sob fogo inimigo.'
+        ]
+      },
+      {
+        num: 21,
+        running: 'Capítulo 2 · Vocação, Amor e Guerra',
+        title: 'Jogado em um Batalhão de Fuzileiros',
+        subtitle: 'A ironia burocrática da Companhia B, 307º Regimento',
+        paragraphs: [
+          'Embora tivesse pedido vaga exclusiva em hospital militar, a burocracia do Exército o enviou diretamente para a linha de frente: Companhia B, 1º Batalhão, 307º Regimento de Infantaria, da famosa 77ª Divisão (“Estátua da Liberdade”).',
+          'Ali não havia enfermarias protegidas. Os homens da 77ª Divisão estavam sendo treinados para assaltos anfíbios sangrentos — e ter um colega que se recusava a pegar no fuzil parecia uma sentença de morte para o pelotão.'
+        ]
+      },
+      // CAPÍTULO 3 (22-27)
+      {
+        num: 22,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'Capítulo 3: O Estranho no Alojamento',
+        subtitle: 'Fort Jackson e Camp Pickett: quando a fé vira alvo de ódio',
+        paragraphs: [
+          'Nos campos de instrução de Fort Jackson, na Carolina do Sul, bastou a primeira aula de tiro para a fama de Desmond correr todo o regimento. Quando o instrutor jogou um fuzil em seus braços, ele não o segurou; a arma caiu no chão.',
+          'A partir daquela tarde, Desmond tornou-se o pária oficial da companhia. Os recrutas o chamavam de traidor, fanático e covarde.'
+        ]
+      },
+      {
+        num: 23,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'Coturnos na Hora da Oração',
+        subtitle: 'Agressões noturnas e ameaças abertas de morte',
+        paragraphs: [
+          'Todas as noites, com as luzes apagadas, Desmond se ajoelhava na beira da cama para rezar. Enquanto orava em silêncio, colegas arremessavam botas pesadas contra sua cabeça e riam no escuro.',
+          'Um dos soldados avisou na frente de todos: “Doss, quando entrarmos em combate de verdade, eu mesmo vou garantir que você não volte vivo.” Desmond apenas levantava do chão, limpava a poeira e respondia com respeito.'
+        ]
+      },
+      {
+        num: 24,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'O Conflito do Sábado',
+        subtitle: 'O detalhe que os outros recrutas não enxergavam',
+        paragraphs: [
+          'A tensão explodiu quando o comando concedeu a Desmond permissão para assistir aos cultos adventistas aos sábados. Enquanto ele vestia o uniforme de passeio, os colegas ficavam esfregando latrinas e limpando armas.',
+          'O que os soldados ignoravam é que Desmond fazia um acordo silencioso: todo domingo ele assumia os piores plantões de guarda e limpeza para que os outros pudessem descansar ou visitar as famílias.'
+        ]
+      },
+      {
+        num: 25,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'A Junta Psiquiátrica da Seção 8',
+        subtitle: 'Quando oficiais tentaram declará-lo mentalmente incapaz',
+        paragraphs: [
+          'Cansados de ter um problema disciplinar nas mãos, os superiores de Desmond tentaram expulsá-lo do Exército usando a temida Seção 8 — dispensa por transtorno mental.',
+          'Diante do conselho médico militar, Desmond olhou nos olhos dos oficiais e disse com firmeza absoluta: “Se vocês me derem baixa dizendo que sou louco só porque sigo os mandamentos de Cristo, estarão cometendo uma injustiça. Eu quero cuidar dos meus rapazes no front.”'
+        ]
+      },
+      {
+        num: 26,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'Ameaça de Corte Marcial',
+        subtitle: 'Como a lei militar impediu que ele fosse condenado',
+        paragraphs: [
+          'Um capitão irritado ainda tentou enquadrá-lo por insubordinação por recusar treinamento armado. Contudo, os advogados do Exército confirmaram que a classificação de objetor de consciência garantia legalmente o serviço médico desarmado.',
+          'Além disso, nas marchas forçadas de trinta quilômetros sob sol escaldante, era o magro Desmond Doss quem terminava de pé cuidando das bolhas sangrentas dos mesmos grandalhões que o xingavam.'
+        ]
+      },
+      {
+        num: 27,
+        running: 'Capítulo 3 · O Inferno no Treinamento',
+        title: 'Embarque Para o Fim do Mundo',
+        subtitle: 'O treinamento acaba e o Oceano Pacífico espera',
+        paragraphs: [
+          'Sem disparar um único tiro de instrução, Desmond concluiu os treinamentos em Camp Pickett e embarcou com a 77ª Divisão em 1944 rumo ao Havaí e, em seguida, às ilhas fortificadas do Pacífico.',
+          'Na bagagem levava três pares de meias extras, bandagens, morfina, a Bíblia de Dorothy e uma habilidade aprendida na carpintaria que logo valeria dezenas de vidas: dar nós de corda perfeitos até no escuro.'
+        ]
+      },
+      // CAPÍTULO 4 (28-33)
+      {
+        num: 28,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'Capítulo 4: Inferno Verde em Guam',
+        subtitle: 'Julho de 1944: o primeiro encontro real com a morte',
+        image: IMG.guamBombard,
+        paragraphs: [
+          'Em julho de 1944, navios americanos despejaram toneladas de aço sobre a ilha de Guam antes de lançar a infantaria na areia. Ali não havia mais treinamento: as balas rasgavam o ar com estalo seco e o cheiro de pólvora queimava os pulmões.',
+          'Na selva fechada de Guam, soldados feridos sangravam rápido sob calor de 40 graus. Quando o grito “Médico!” cortava a mata, quem corria para a linha de tiro era Desmond Doss.'
+        ]
+      },
+      {
+        num: 29,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'A Virada da Companhia B',
+        subtitle: 'Do desprezo total à confiança cega sob fogo cruzado',
+        image: IMG.guamTanks,
+        paragraphs: [
+          'Durante os combates em Yigo e nas colinas de Guam, Desmond rastejou dezenas de vezes sob fogo de metralhadoras japonesas para estancar artérias rompidas e arrastar companheiros até a cobertura.',
+          'Os mesmos fuzileiros que antes atiravam botas nele agora sussurravam antes de cada patrulha: “Doss, fica perto de mim hoje.” Ninguém mais zombava de suas orações noturnas.'
+        ]
+      },
+      {
+        num: 30,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'A Primeira Estrela de Bronze',
+        subtitle: 'Reconhecimento por bravura excepcional em julho–agosto de 1944',
+        paragraphs: [
+          'Ao final da retomada de Guam, o Exército concedeu a Desmond Doss sua primeira Estrela de Bronze por heroísmo extraordinário. Em uma única tarde, ele havia atravessado fogo aberto para resgatar colegas deixados perto de tanques incendiados.',
+          'Mas Desmond não usava a medalha para se exibir. Dizia aos amigos que a verdadeira recompensa era ouvir o coração de um companheiro voltar a bater depois de uma injeção de plasma.'
+        ],
+        callout: {
+          label: 'No Front de Guam',
+          text: 'A Batalha de Guam durou de 21 de julho a 10 de agosto de 1944, deixando mais de 1.700 americanos mortos e cerca de 6.000 feridos — e transformou Desmond no socorrista mais respeitado do 307º Regimento.'
+        }
+      },
+      {
+        num: 31,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'Chuva, Lama e Emboscadas em Leyte',
+        subtitle: 'Dezembro de 1944: a campanha sangrenta nas Filipinas',
+        image: IMG.leyteGulf,
+        paragraphs: [
+          'No final de 1944, após enormes batalhas navais no Golfo de Leyte, a 77ª Divisão desembarcou nas Filipinas sob tufões e lama até os joelhos. As colinas estavam repletas de atiradores camuflados nas copas das árvores.',
+          'Em uma encosta escorregadia perto de Ormoc, um soldado caiu gravemente ferido a menos de noventa metros das trincheiras inimigas. Enquanto todos se abaixavam para sobreviver, Desmond levantou e foi buscá-lo.'
+        ]
+      },
+      {
+        num: 32,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'A Segunda Estrela de Bronze',
+        subtitle: 'O socorrista que nunca dizia “não dá”',
+        paragraphs: [
+          'Por atravessar uma área varrida por fogo inimigo em Leyte e carregar o ferido nas costas por terreno íngreme, Desmond recebeu sua segunda Estrela de Bronze.',
+          'À noite, quando o pelotão finalmente conseguia dormir em buracos na lama, Doss ainda passava de homem em homem tratando fungos nos pés, febres de selva e arranhões infectados — sempre com um sorriso tranquilo.'
+        ]
+      },
+      {
+        num: 33,
+        running: 'Capítulo 4 · Batismo de Fogo no Pacífico',
+        title: 'O Último Degrau Antes do Japão',
+        subtitle: 'A caminho da maior batalha anfíbia do Pacífico: Okinawa',
+        paragraphs: [
+          'Em março de 1945, a imensa frota aliada reuniu mais de 1.300 navios rumo a Okinawa, uma ilha montanhosa cercada por corais e transformada pelo general japonês Mitsuru Ushijima em uma fortaleza subterrânea.',
+          'Mais de 100 mil soldados japoneses aguardavam em cavernas profundas. A 77ª Divisão seria lançada contra o ponto mais mortal do setor sul: a Escarpa Maeda.'
+        ]
+      },
+      // CAPÍTULO 5 (34-42)
+      {
+        num: 34,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'Capítulo 5: O Paredão de Okinawa',
+        subtitle: 'Abril de 1945: a chegada diante de Hacksaw Ridge',
+        image: IMG.maedaRidge,
+        paragraphs: [
+          'Os soldados americanos apelidaram a Escarpa Maeda de Hacksaw Ridge (“Crista da Serra”) porque os combates ali cortavam as fileiras como uma lâmina de serra. Era uma parede calcária que atingia cerca de 120 metros de elevação total.',
+          'No alto da rocha, nenhuma árvore resistia inteira. Restava apenas pedra pulverizada, cratera sobre cratera e dezenas de túneis escondidos onde metralhadoras cuspiam fogo assim que os americanos mostravam o capacete.'
+        ]
+      },
+      {
+        num: 35,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'Os Túneis da Morte',
+        subtitle: '29 de abril de 1945: a escalada pelas redes de corda',
+        image: IMG.urasoeTunnel,
+        paragraphs: [
+          'Em 29 de abril de 1945, o 1º Batalhão subiu os paredões agarrado a redes de carga presas às rochas. Cada vez que alcançavam o topo, pareciam entrar em outro planeta: cadáveres espalhados pelo chão cinzento, fumaça de fósforo branco e gritos em inglês e japonês.',
+          'Os defensores japoneses saíam de túneis ocultos pelas costas das tropas americanas, transformando qualquer avanço em emboscada mortal à queima-roupa.'
+        ]
+      },
+      {
+        num: 36,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'Cenário Real da Carnificina',
+        subtitle: 'Mortos, fogo de lança-chamas e o terror no “Vale da Morte”',
+        image: IMG.okinawaDeathValley,
+        paragraphs: [
+          'As fotos reais preservadas pelo Corpo de Fuzileiros e pelo Exército mostram o preço brutal pago em Okinawa. Na foto acima, registrada em maio de 1945, um soldado corre desesperado através de uma chuva de balas onde 125 companheiros foram mortos ou feridos em oito horas.',
+          'Corpos de combatentes tombados — americanos e japoneses — cobriam as valas e ruínas enquanto tanques lança-chamas avançavam contra os abrigos na pedra.'
+        ]
+      },
+      {
+        num: 37,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'O Sábado de 5 de Maio de 1945',
+        subtitle: 'O contra-ataque esmagador e a decisão de não descer',
+        image: IMG.okinawaFlame,
+        paragraphs: [
+          'No sábado, 5 de maio de 1945, a artilharia e a infantaria japonesas lançaram um contra-ataque avassalador sobre o platô da Escarpa Maeda. A Companhia B foi dizimada e empurrada de volta para o abismo.',
+          'Os oficiais gritaram a ordem de retirada imediata pelas cordas. Menos de um terço dos homens alcançou a base com vida. Lá em cima, no meio do fogo e dos inimigos, dezenas de feridos graves agonizavam abandonados.'
+        ]
+      },
+      {
+        num: 38,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'Sozinho Com Deus no Topo do Inferno',
+        subtitle: '12 horas arrastando companheiros e descendo-os pelo penhasco',
+        image: IMG.dossOkinawaBag,
+        paragraphs: [
+          'Desmond Doss olhou para a borda do penhasco e não conseguiu descer. Sem arma, sem escolta e sob fogo intermitente, voltou rastejando pela terra revirada procurando qualquer respiração ainda viva.',
+          'Quando encontrava um soldado ferido, aplicava torniquete, carregava-o nos ombros ou arrastava-o até a beira do paredão e o amarrava com um nó especial de lais de guia duplo para descê-lo até os socorristas lá embaixo.'
+        ],
+        callout: {
+          label: 'O Nó Que Salvou 75 Homens',
+          text: 'O nó de lais de guia duplo cria duas alças seguras que não apertam as pernas do ferido nem escorregam com o peso, permitindo baixar homens inconscientes por paredões verticais usando apenas uma corda.'
+        }
+      },
+      {
+        num: 39,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: '“Ajude-me a Salvar Mais Um”',
+        subtitle: '75 vidas arrancadas da morte em uma única noite',
+        paragraphs: [
+          'Com as mãos rasgadas pelo atrito da corda e os joelhos ensanguentados nas pedras, Desmond trabalhou por cerca de doze horas ininterruptas. Cada vez que o medo paralisava seu corpo, repetia: “Senhor, por favor, dê-me mais um.”',
+          'Segundo registros oficiais, salvou cerca de 75 homens naquela jornada (seu capitão acreditava em perto de 100, enquanto o modesto Desmond falava em 50). Chegou até a enfaixar ferimentos de soldados japoneses caídos que encontrou no escuro.'
+        ]
+      },
+      {
+        num: 40,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'A Granadada de 21 de Maio',
+        subtitle: 'O chute no escuro que salvou três fuzileiros',
+        image: IMG.okinawaRuins,
+        paragraphs: [
+          'Desmond não deixou o front após o resgate de 5 de maio. Continuou subindo e atendendo feridos por mais duas semanas. Na madrugada de 21 de maio de 1945, abrigou-se em uma cratera com três colegas durante um bombardeio noturno.',
+          'Uma granada japonesa caiu bem no meio deles. No instinto de proteger os amigos, Desmond chutou o explosivo com a bota esquerda. A detonação lançou-o no ar e cravou dezenas de estilhaços em suas pernas.'
+        ]
+      },
+      {
+        num: 41,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'O Tiro do Sniper e a Maca Cedida',
+        subtitle: 'O heroísmo extremo mesmo com o corpo quebrado',
+        paragraphs: [
+          'Mesmo sangrando muito, Desmond aguardou cinco horas no escuro para não atrair tiros sobre quem fosse buscá-lo. Quando amanheceu e dois colegas o colocaram em uma maca, ele avistou um soldado em estado ainda mais grave ao lado.',
+          'Desmond rolou para fora da maca e mandou levarem o outro primeiro. Minutos depois, tentando ajudar outro ferido a se arrastar, levou um tiro de atirador de elite que despedaçou o osso do seu braço esquerdo. Improvisou uma tala usando a coronha de um fuzil quebrado e rastejou centenas de metros até a segurança.'
+        ]
+      },
+      {
+        num: 42,
+        running: 'Capítulo 5 · A Escarpa Maeda (Hacksaw Ridge)',
+        title: 'O Preço de Okinawa e a Bíblia Perdida',
+        subtitle: 'A conquista final da ilha e o milagre na lama',
+        image: IMG.bucknerLast,
+        paragraphs: [
+          'A Batalha de Okinawa custou mais de 12 mil mortos americanos (incluindo o comandante-geral Simon Bolivar Buckner Jr., fotografado acima momentos antes de ser morto pela artilharia em junho) e mais de 100 mil mortos japoneses e civis.',
+          'Evacuado para um navio-hospital, Desmond chorou ao perceber que sua Bíblia de bolso havia desaparecido na batalha. Dias depois, ao saberem da perda, os soldados da Companhia B vasculharam a lama da escarpa até encontrá-la e enviá-la de volta ao herói.'
+        ]
+      },
+      // CAPÍTULO 6 (43-49)
+      {
+        num: 43,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: 'Capítulo 6: Na Casa Branca',
+        subtitle: '12 de outubro de 1945: o presidente Truman aperta a mão do cabo',
+        image: IMG.dossTruman,
+        paragraphs: [
+          'Em 12 de outubro de 1945, diante de autoridades militares, repórteres e da esposa Dorothy, Desmond T. Doss subiu ao gramado da Casa Branca usando seu uniforme cáqui impecável.',
+          'O presidente Harry S. Truman segurou a mão direita de Desmond durante toda a leitura oficial dos feitos heroicos em Okinawa — um gesto raro que emocionou os veteranos presentes na cerimônia.'
+        ]
+      },
+      {
+        num: 44,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: '“Melhor Que Ser Presidente”',
+        subtitle: 'O primeiro objetor de consciência condecorado com a honraria máxima',
+        paragraphs: [
+          'Ao colocar a fita azul da Medalha de Honra do Congresso no pescoço do socorrista, Harry Truman disse em alto e bom som: “Estou orgulhoso de você. Você realmente merece isto. Considero esta uma honra maior do que ser presidente.”',
+          'Desmond tornou-se o primeiro de apenas três objetores de consciência na história americana a receber a Medalha de Honra — e o único dos três a recebê-la vivo.'
+        ]
+      },
+      {
+        num: 45,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: 'Seis Anos Preso a um Leito Hospitalar',
+        subtitle: 'A tuberculose contraída nas trincheiras alagadas',
+        paragraphs: [
+          'O retorno para casa não trouxe paz imediata. Durante a campanha do Pacífico, Desmond havia contraído uma forma severa de tuberculose que destruía lentamente seu sistema respiratório.',
+          'Entre 1946 e 1951, passou mais de cinco anos internado em hospitais militares. Em uma cirurgia dramática em 1951, os médicos precisaram remover todo o seu pulmão esquerdo e cinco costelas, deixando-o com 90% de incapacidade física.'
+        ]
+      },
+      {
+        num: 46,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: 'Dorothy Enfermeira e a Surdez de 1976',
+        subtitle: 'A prova de resistência dentro do próprio lar',
+        paragraphs: [
+          'Com o marido internado por anos, Dorothy trabalhou duro, concluiu a faculdade de enfermagem e criou praticamente sozinha o único filho do casal, Desmond “Tommy” Doss Jr., nascido em 1946.',
+          'Em 1976, uma reação grave a altas doses de antibióticos usados para conter infecções da tuberculose destruiu os nervos auditivos de Desmond, deixando-o completamente surdo. Dorothy passou a andar com blocos de papel para traduzir o mundo para ele.'
+        ]
+      },
+      {
+        num: 47,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: 'Luto, Segundo Casamento e Jovens',
+        subtitle: 'A tragédia de 1991 e a força que não se apagou na velhice',
+        paragraphs: [
+          'Em 17 de novembro de 1991, enquanto Desmond dirigia levando Dorothy ao hospital para tratamento de câncer, o carro derrapou e capotou, tirando a vida de sua amada esposa. Em 1993, ele voltou a encontrar companhia afetiva ao casar-se com Frances May Duman.',
+          'Mesmo surdo e respirando com metade do tórax, Desmond viajava pelos Estados Unidos ensinando jovens e clubes de Desbravadores a dar o nó de lais de guia e falando sobre fidelidade a Deus.'
+        ]
+      },
+      {
+        num: 48,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: 'Cinquenta Anos Dizendo “Não” a Hollywood',
+        subtitle: 'Por que o herói recusou fortunas pelo roteiro de sua vida',
+        paragraphs: [
+          'Desde a década de 1950, grandes estúdios tentaram comprar os direitos da história de Desmond Doss. Ele recusou todas as ofertas durante quase cinquenta anos.',
+          'Temia que produtores transformassem sua fé em piada, inventassem cenas mentirosas ou desrespeitassem a memória dos amigos que morreram ao seu lado em Okinawa. Só aceitou contar sua história diante das câmeras no final da vida, em um documentário respeitoso.'
+        ]
+      },
+      {
+        num: 49,
+        running: 'Capítulo 6 · Medalha de Honra e Pós-Guerra',
+        title: '23 de Março de 2006: O Descanso Final',
+        subtitle: 'A despedida aos 87 anos com todas as honras militares',
+        image: IMG.dossMemorial,
+        paragraphs: [
+          'Em 23 de março de 2006, após complicações respiratórias, Desmond Thomas Doss faleceu serenamente em sua casa em Piedmont, Alabama, aos 87 anos de idade.',
+          'Foi sepultado com salvas militares e honras de herói nacional em 3 de abril de 2006, no Cemitério Nacional de Chattanooga, no Tennessee. Dez anos depois de sua morte, sua história ganharia os cinemas do mundo inteiro.'
+        ]
+      },
+      // PARTE II - CAPÍTULO 7 (50-55)
+      {
+        num: 50,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Capítulo 7: A Chave Que Abriu Hollywood',
+        subtitle: 'Como o documentário de 2004 preparou o caminho para Até o Último Homem',
+        paragraphs: [
+          'Antes da superprodução de 2016, o diretor Terry Benedict conseguiu conquistar a confiança do idoso Desmond Doss e lançou em 2004 o documentário The Conscientious Objector.',
+          'As entrevistas gravadas com Desmond e com os veteranos da 77ª Divisão convenceram produtores como Bill Mechanic e David Permut de que aquela história precisava alcançar milhões de jovens nas salas de cinema.'
+        ]
+      },
+      {
+        num: 51,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Dez Anos Escrevendo o Roteiro',
+        subtitle: 'Robert Schenkkan e Andrew Knight na difícil adaptação',
+        paragraphs: [
+          'Transformar uma vida inteira de fé e três campanhas militares em um roteiro de 139 minutos exigiu mais de uma década de revisões entre os roteiristas Robert Schenkkan e Andrew Knight.',
+          'O grande desafio era fazer o público moderno entender por que um rapaz queria ir para a guerra sem arma sem que isso parecesse ingênuo ou irritante — e sim absolutamente corajoso.'
+        ]
+      },
+      {
+        num: 52,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Mel Gibson Assume a Direção',
+        subtitle: 'O retorno visceral de um diretor apaixonado por histórias de sacrifício',
+        image: IMG.gibson,
+        paragraphs: [
+          'Afastado da cadeira de diretor havia dez anos desde Apocalypto (2006), Mel Gibson leu o roteiro e recusou duas vezes antes de aceitar. Percebeu que, em plena era de filmes de super-heróis digitais, a história de um homem real parecia ainda mais poderosa.',
+          'Gibson afirmou na estreia: “Quando você olha para Desmond Doss, percebe o que significa fé verdadeira: entrar no inferno armado apenas com compaixão.”'
+        ]
+      },
+      {
+        num: 53,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Andrew Garfield Como Desmond Doss',
+        subtitle: 'Do Homem-Aranha ao socorrista humilde da Virgínia',
+        image: IMG.garfield,
+        paragraphs: [
+          'Para viver Desmond, Andrew Garfield mergulhou fundo na biografia do cabo. Visitou a casa onde Doss cresceu em Lynchburg, conversou longamente com Tommy Doss e estudou as gravações originais para captar o sorriso tímido e o sotaque sulista.',
+          'Garfield contou que chorou na primeira leitura do roteiro e que interpretar um homem disposto a amar até seus perseguidores mudou sua própria visão sobre masculinidade e força.'
+        ]
+      },
+      {
+        num: 54,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Um Elenco de Peso em Cena',
+        subtitle: 'Teresa Palmer, Vince Vaughn, Hugo Weaving e Sam Worthington',
+        image: IMG.castEvent,
+        paragraphs: [
+          'Ao redor de Andrew Garfield, o filme reuniu atuações memoráveis: Teresa Palmer interpretou Dorothy com luminosidade; Hugo Weaving entregou um Tom Doss dilacerado pela Primeira Guerra; e Rachel Griffiths emocionou como Bertha.',
+          'No quartel, Vince Vaughn trocou a comédia pelo drama intenso como o sargento Howell, enquanto Sam Worthington viveu o cético capitão Jack Glover.'
+        ]
+      },
+      {
+        num: 55,
+        running: 'Capítulo 7 · Do Documentário ao Filme',
+        title: 'Explosões Reais na Austrália',
+        subtitle: 'As filmagens em Nova Gales do Sul no final de 2015',
+        paragraphs: [
+          'Com orçamento enxuto para um épico de guerra (cerca de 40 milhões de dólares), a produção filmou entre setembro e dezembro de 2015 em fazendas e pedreiras da Austrália.',
+          'Para evitar artificialidade digital, Mel Gibson construiu a escarpa em uma pedreira desativada e usou explosivos reais, lama e fogo prático ao redor dos dublês — criando um realismo sufocante na tela.'
+        ]
+      },
+      // CAPÍTULO 8 (56-63)
+      {
+        num: 56,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'Capítulo 8: Anatomia de Um Épico',
+        subtitle: 'Os três atos que prendem o espectador do início aos créditos',
+        paragraphs: [
+          'Até o Último Homem funciona como uma montanha-russa emocional dividida em três atos muito bem definidos. O primeiro conquista o coração pelo romance delicado e pelas raízes familiares na Virgínia.',
+          'O segundo constrói indignação e tensão moral no quartel; e o terceiro explode em um inferno sensorial em Okinawa, onde cada segundo de silêncio precede o caos absoluto.'
+        ]
+      },
+      {
+        num: 57,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'A Luz da Paz vs. A Cinza do Front',
+        subtitle: 'Como a fotografia de Simon Duggan conta a história sem palavras',
+        paragraphs: [
+          'Repare nas cores do filme: toda a juventude de Desmond na Virgínia é banhada por sol dourado, gramados verdes e sombras suaves, refletindo um mundo de inocência e fé simples.',
+          'No momento em que os soldados sobem a rede de cordas para Hacksaw Ridge, a cor desaparece. Tudo vira cinza de pólvora, marrom de lama e vermelho vivo de sangue.'
+        ]
+      },
+      {
+        num: 58,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'O Poder do Silêncio e do Som',
+        subtitle: 'A trilha de Rupert Gregson-Williams e a mixagem premiada',
+        paragraphs: [
+          'Em vez de exagerar em marchas militares barulhentas, a trilha de Rupert Gregson-Williams usa notas contidas de piano e cordas que acompanham a dor íntima de Desmond.',
+          'Já nos combates, a equipe de som criou uma paisagem aterradora de estilhaços, balas ricocheteando e gritos distantes — fazendo a plateia no cinema sentir-se dentro da trincheira.'
+        ]
+      },
+      {
+        num: 59,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'Por Que o Filme Mostra Tanta Violência?',
+        subtitle: 'O choque gráfico como denúncia contra a guerra',
+        paragraphs: [
+          'Alguns espectadores se perguntam por que um filme sobre um pacifista cristão exibe ferimentos tão explícitos. A resposta está na honestidade artística: se a guerra parecesse limpa e elegante, o ato de Desmond perderia seu peso.',
+          'Ao mostrar sem maquiagem o horror que aqueles jovens enfrentavam, Mel Gibson torna cada resgate no penhasco ainda mais milagroso.'
+        ]
+      },
+      {
+        num: 60,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'Símbolos de Redenção na Tela',
+        subtitle: 'A cachoeira, o olhar para o alto e a descida final',
+        paragraphs: [
+          'Uma das sequências mais marcantes acontece após os resgates, quando Desmond desce exausto do platô coberto de sangue seco e se lava sob uma pequena queda d’água improvisada — uma imagem visual poderosa de alívio e purificação.',
+          'Ao final, quando é baixado na maca olhando para o céu aberto, o enquadramento transforma o socorrista em símbolo universal de entrega pelo próximo.'
+        ]
+      },
+      {
+        num: 61,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: '10 Minutos de Aplausos em Veneza',
+        subtitle: 'O sucesso mundial de crítica e bilheteria em 2016–2017',
+        paragraphs: [
+          'Na estreia mundial no Festival de Veneza, em setembro de 2016, Até o Último Homem recebeu cerca de dez minutos ininterruptos de aplausos de pé. Nos cinemas do mundo inteiro, superou 180 milhões de dólares em bilheteria.',
+          'No Brasil, lançado em janeiro de 2017, tornou-se um dos dramas de guerra mais assistidos e comentados da década.'
+        ]
+      },
+      {
+        num: 62,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'Os 6 Indicados e os 2 Oscars',
+        subtitle: 'O reconhecimento da Academia na festa de 2017',
+        paragraphs: [
+          'Na 89ª edição do Oscar, em fevereiro de 2017, Até o Último Homem recebeu seis indicações de peso: Melhor Filme, Melhor Diretor (Mel Gibson), Melhor Ator (Andrew Garfield), Melhor Edição, Melhor Edição de Som e Melhor Mixagem de Som.',
+          'O filme levou para casa duas estatuetas douradas merecidíssimas: Melhor Edição (para John Gilbert) e Melhor Mixagem de Som.'
+        ]
+      },
+      {
+        num: 63,
+        running: 'Capítulo 8 · Análise Cinematográfica',
+        title: 'A 21ª Vez de Kevin O’Connell',
+        subtitle: 'O momento histórico da premiação de som',
+        paragraphs: [
+          'A vitória de Até o Último Homem em Mixagem de Som quebrou o maior tabu da história do Oscar. O engenheiro de som Kevin O’Connell havia perdido vinte indicações seguidas desde 1984.',
+          'Na 21ª tentativa, trabalhando em Hacksaw Ridge, O’Connell finalmente ergueu a estatueta diante de todo o teatro Dolby aplaudindo de pé.'
+        ]
+      },
+      // CAPÍTULO 9 (64-74)
+      {
+        num: 64,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: 'Capítulo 9: Fato Real ou Licença Poética?',
+        subtitle: 'O guia definitivo comparando a biografia com Até o Último Homem',
+        paragraphs: [
+          'Todo grande filme baseado em fatos reais precisa condensar anos em poucas cenas. Até o Último Homem alterou datas e simplificou parentes, mas manteve uma fidelidade impressionante ao caráter de Desmond.',
+          'Nas próximas páginas, descubra cena por cena o que aconteceu exatamente como mostrado e o que foi criado pelo roteiro.'
+        ]
+      },
+      {
+        num: 65,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '1. O Romance com Dorothy',
+        subtitle: 'Hospital cinematográfico versus igreja da Virgínia',
+        paragraphs: [
+          'No filme: Desmond encontra Dorothy no hospital enquanto doa sangue e se apaixona à primeira vista pela bela enfermeira.',
+          'Na vida real: Eles se conheceram na igreja adventista em Lynchburg quando ela vendia literatura religiosa. Dorothy só se formou enfermeira depois da guerra para sustentar a família durante a internação de Desmond.'
+        ]
+      },
+      {
+        num: 66,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '2. O Episódio do Revólver do Pai',
+        subtitle: 'O conflito familiar na sala de casa',
+        paragraphs: [
+          'No filme: Tom Doss aponta a arma para a esposa Bertha, e Desmond toma o revólver das mãos do pai em uma cena aterrorizante.',
+          'Na vida real: A discussão armada ocorreu entre Tom e o irmão de Bertha (tio de Desmond). Foi a mãe quem tomou a arma e mandou o garoto correr para escondê-la — selando o mesmo voto contra armas.'
+        ]
+      },
+      {
+        num: 67,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '3. O Irmão Harold e a Irmã Audrey',
+        subtitle: 'Quem ficou fora do roteiro',
+        paragraphs: [
+          'No filme: Harold alista-se no Exército antes de Desmond e quase não vemos outros irmãos.',
+          'Na vida real: Harold Doss serviu na Marinha dos Estados Unidos a bordo do navio USS Lindsey (que sobreviveu até a ataques kamikaze em Okinawa). Além disso, havia a irmã mais velha, Audrey, que não apareceu no longa.'
+        ]
+      },
+      {
+        num: 68,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '4. O Julgamento na Corte Marcial',
+        subtitle: 'A carta salvadora no tribunal militar',
+        paragraphs: [
+          'No filme: Desmond é preso às vésperas do casamento, enfrenta um tribunal militar e é inocentado no último minuto por uma carta trazida pelo pai.',
+          'Na vida real: Desmond sofreu pressão brutal, junta psiquiátrica e ameaças reais de corte marcial, mas o caso foi resolvido antes de chegar a um julgamento formal em tribunal.'
+        ]
+      },
+      {
+        num: 69,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '5. A Altura do Penhasco de Hacksaw',
+        subtitle: 'Paredão único no filme versus degraus reais',
+        paragraphs: [
+          'No filme: A escarpa aparece como um muro vertical gigante de mais de 100 metros em um único lance reto de corda.',
+          'Na vida real: A elevação total da Escarpa Maeda chegava a 120 metros, mas em degraus naturais. O paredão vertical específico onde Desmond descia os feridos tinha cerca de 12 a 15 metros — alto o suficiente para matar na queda e exposto a balas.'
+        ]
+      },
+      {
+        num: 70,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '6. A Cena da Granada',
+        subtitle: 'Ataque noturno real versus emboscada diurna',
+        paragraphs: [
+          'No filme: Soldados japoneses fingem se render à luz do dia e lançam uma granada, que Desmond rebate no ar.',
+          'Na vida real: O ataque aconteceu no escuro da madrugada de 21 de maio de 1945, dentro de uma cratera onde havia quatro americanos. Desmond chutou a granada com a bota esquerda no último segundo.'
+        ]
+      },
+      {
+        num: 71,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '7. Os Meses de Combate Omitidos',
+        subtitle: 'Guam, Leyte e 23 dias seguidos em Okinawa',
+        paragraphs: [
+          'Para manter ritmo cinematográfico ágil, o filme pula diretamente de Fort Jackson para Okinawa em 1945.',
+          'Na realidade, antes de subir Hacksaw Ridge, Desmond já era um veterano condecorado com duas Estrelas de Bronze após meses de selva e morte em Guam e nas Filipinas.'
+        ]
+      },
+      {
+        num: 72,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '8. O Fato Cortado Por Parecer “Mentira”',
+        subtitle: 'Quando a realidade é mais incrível do que o cinema',
+        paragraphs: [
+          'Mel Gibson explicou que precisou tirar do filme o momento em que Desmond, mesmo com as pernas cheias de estilhaços e o braço quebrado por um sniper, rolou da maca para cedê-la a outro soldado e amarrou o próprio braço com uma coronha de fuzil.',
+          'O diretor temia que quem assistisse no cinema pensasse: “Agora Hollywood exagerou demais!” — mas aquilo realmente aconteceu.'
+        ]
+      },
+      {
+        num: 73,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '9. As Testemunhas nos Créditos Finais',
+        subtitle: 'Os rostos reais de quem sobreviveu graças a Doss',
+        paragraphs: [
+          'Nos minutos finais, o filme corta da atuação de Andrew Garfield para imagens reais de arquivo: o verdadeiro Desmond Doss idoso, seu irmão Harold e o capitão Jack Glover.',
+          'Ver veteranos reais segurando as lágrimas ao lembrar do jovem socorrista confirma que a essência da tela foi fiel ao coração da história.'
+        ]
+      },
+      {
+        num: 74,
+        running: 'Capítulo 9 · Realidade vs. Cinema',
+        title: '10. O Veredito da Família Doss',
+        subtitle: 'A aprovação emocionada do filho Tommy Doss',
+        paragraphs: [
+          'Depois de décadas protegendo a memória do pai contra roteiros ruins, o filho Tommy Doss assistiu a Até o Último Homem e aprovou o resultado com lágrimas nos olhos.',
+          'Mesmo com ajustes dramáticos de roteiro, a obra preservou integralmente a alma, a fé e o respeito pelos companheiros que tombaram no Pacífico.'
+        ]
+      },
+      // CAPÍTULO 10 (75-80)
+      {
+        num: 75,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'Capítulo 10: Os Três da História',
+        subtitle: 'A marca eterna deixada nas Forças Armadas',
+        image: IMG.dossHall,
+        paragraphs: [
+          'Até hoje, em quase duzentos e cinquenta anos de história militar americana, apenas três objetores de consciência receberam a Medalha de Honra: Desmond Doss, Thomas Bennett e Joseph LaPointe Jr.',
+          'Em 2008, o Centro Médico Militar Walter Reed homenageou o cabo batizando seu edifício de apoio às famílias de soldados feridos como Doss Memorial Hall.'
+        ]
+      },
+      {
+        num: 76,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'Exemplo Para Jovens no Mundo Todo',
+        subtitle: 'Do interior da Virgínia às salas de aula e clubes juvenis',
+        paragraphs: [
+          'Muito antes de 2016, milhões de adolescentes já conheciam o nome de Desmond Doss através dos clubes de Desbravadores e de biografias educativas.',
+          'Sua trajetória prova que caráter se constrói nas escolhas pequenas — antes que o mundo coloque você diante de uma grande crise.'
+        ]
+      },
+      {
+        num: 77,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'A Escarpa Maeda Hoje',
+        subtitle: 'Onde antes choviam balas, hoje reina o silêncio da memória',
+        paragraphs: [
+          'Quem visita Okinawa hoje encontra no topo da antiga Hacksaw Ridge um parque histórico tranquilo, com vista ampla para o oceano azul e monumentos de paz dedicados aos mortos de ambos os lados.',
+          'Na base da pedra, visitantes param em silêncio imaginando um único jovem descendo 75 homens feridos no meio da noite.'
+        ]
+      },
+      {
+        num: 78,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'Firmeza Sem Raiva',
+        subtitle: 'A lição psicológica de quem não guardava mágoa',
+        paragraphs: [
+          'Talvez o milagre mais difícil de Desmond não tenha sido físico, mas emocional: ele nunca odiou os recrutas que o espancaram no quartel nem os oficiais que tentaram humilhá-lo.',
+          'Quando os colegas finalmente pediram perdão no campo de batalha, Desmond já os havia perdoado havia muito tempo — e arriscou a vida por cada um deles.'
+        ]
+      },
+      {
+        num: 79,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'O Que Significa Ser Forte',
+        subtitle: 'Salvar vidas exige mais coragem do que apertar um gatilho',
+        paragraphs: [
+          'Em qualquer época, a cultura popular tenta convencer que poder é sinônimo de violência. A vida de Desmond Doss derruba esse mito por completo.',
+          'Permanecer de pé onde todos correm, manter a calma sem arma na mão e escolher a misericórdia sob pressão mortal exige uma força interior rara.'
+        ]
+      },
+      {
+        num: 80,
+        running: 'Capítulo 10 · Legado de Coragem',
+        title: 'Por Que Esta História Ainda Fala Conosco',
+        subtitle: 'Uma mensagem viva para o nosso tempo',
+        paragraphs: [
+          'Nem todos enfrentaremos uma guerra armada, mas todo ser humano enfrenta suas próprias “escarpas”: momentos em que defender o que é certo custa ridicularização, solidão ou perda.',
+          'Nesses dias, lembrar do rapaz de Lynchburg traz coragem imediata: você nunca está pequeno demais quando permanece fiel à sua consciência.'
+        ]
+      },
+      // APÊNDICES (81-85)
+      {
+        num: 81,
+        running: 'Apêndice I · Documento Histórico',
+        title: 'Decreto da Medalha de Honra',
+        subtitle: 'Resumo traduzido do texto oficial lido em 12 de outubro de 1945',
+        paragraphs: [
+          '“Soldado de Primeira Classe Desmond T. Doss, Exército dos EUA, Destacamento Médico, 307º Regimento de Infantaria, 77ª Divisão. Em Urasoe Mura, Okinawa, de 29 de abril a 21 de maio de 1945.”',
+          '“Recusando abrigo quando o batalhão recuou diante de fogo pesado de artilharia, morteiros e metralhadoras na escarpa de 120 metros, permaneceu com os feridos, carregou-os um a um à borda do penhasco e desceu-os por cordas para local seguro. Mesmo ferido por granada e por atirador enquanto cedia sua maca, sua bravura extraordinária salvou cerca de 75 vidas.”'
+        ]
+      },
+      {
+        num: 82,
+        running: 'Apêndice II · Cronologia (Parte 1)',
+        title: 'Linha do Tempo (1919–1945)',
+        subtitle: 'Datas essenciais da juventude à Segunda Guerra Mundial',
+        list: [
+          ['07/02/1919 — Nascimento em Lynchburg, Virgínia', '1919'],
+          ['1929 — Incidente na infância com o irmão Harold', '1929'],
+          ['01/04/1942 — Alistamento no Exército dos EUA', '1942'],
+          ['17/08/1942 — Casamento com Dorothy Pauline Schutte', '1942'],
+          ['Julho/1944 — Batalha de Guam (1ª Estrela de Bronze)', '1944'],
+          ['Dezembro/1944 — Batalha de Leyte (2ª Estrela de Bronze)', '1944'],
+          ['29/04 a 21/05/1945 — Batalha de Okinawa / Hacksaw Ridge', '1945'],
+          ['12/10/1945 — Medalha de Honra entregue por Harry Truman', '1945']
+        ]
+      },
+      {
+        num: 83,
+        running: 'Apêndice II · Cronologia (Parte 2)',
+        title: 'Linha do Tempo (1946–2017)',
+        subtitle: 'Do pós-guerra ao sucesso mundial de Até o Último Homem',
+        list: [
+          ['1946 — Nascimento do filho Desmond “Tommy” Doss Jr.', '1946'],
+          ['1946–1951 — Tratamento da tuberculose e retirada de 1 pulmão', '1951'],
+          ['1976 — Surdez total causada por medicamentos', '1976'],
+          ['17/11/1991 — Falecimento de Dorothy Doss', '1991'],
+          ['01/07/1993 — Casamento com Frances May Duman', '1993'],
+          ['2004 — Documentário The Conscientious Objector', '2004'],
+          ['23/03/2006 — Falecimento de Desmond Doss aos 87 anos', '2006'],
+          ['2016–2017 — Lançamento de Até o Último Homem e 2 Oscars', '2017']
+        ]
+      },
+      {
+        num: 84,
+        running: 'Apêndice III · Ficha do Filme',
+        title: 'Ficha Técnica: Até o Último Homem',
+        subtitle: 'Dados oficiais de produção e premiações',
+        list: [
+          ['Título Original: Hacksaw Ridge (EUA / Austrália)', '2016'],
+          ['Direção: Mel Gibson', 'Diretor'],
+          ['Roteiro: Robert Schenkkan e Andrew Knight', 'Roteiro'],
+          ['Elenco: Andrew Garfield, Teresa Palmer, Sam Worthington, Vince Vaughn, Hugo Weaving, Rachel Griffiths', 'Elenco'],
+          ['Fotografia & Trilha: Simon Duggan · Rupert Gregson-Williams', 'Técnica'],
+          ['Oscar 2017: 6 indicações · Venceu Melhor Edição e Mixagem de Som', '2 Oscars'],
+          ['Duração: 139 minutos · Bilheteria global: +US$ 180 milhões', 'Cinema']
+        ]
+      },
+      {
+        num: 85,
+        running: 'Apêndice IV · Medalhas',
+        title: 'Condecorações Militares',
+        subtitle: 'Honrarias recebidas pelo cabo Desmond T. Doss',
+        list: [
+          ['Medalha de Honra do Congresso (Medal of Honor)', '1945'],
+          ['Estrela de Bronze com Folhas de Carvalho (2x — Guam e Leyte)', '1944–1945'],
+          ['Coração Púrpura (Purple Heart — 3x por ferimentos em combate)', '1944–1945'],
+          ['Citação Presidencial de Unidade (77ª Divisão de Infantaria)', '1945'],
+          ['Medalha da Campanha Asiático-Pacífica (3 estrelas + ponta de flecha)', '1945'],
+          ['Distintivo de Médico de Combate (Combat Medical Badge)', '1945'],
+          ['Medalha de Libertação das Filipinas & Vitória na 2ª Guerra', '1945']
+        ]
+      },
+      // FINALIZAÇÃO (86-88)
+      {
+        num: 86,
+        running: 'Posfácio',
+        title: 'Posfácio: Mais Um',
+        subtitle: 'O eco silencioso depois da última página',
+        paragraphs: [
+          'Ao fechar as páginas desta biografia ilustrada que reúne a vida real de Desmond T. Doss e a jornada cinematográfica de Até o Último Homem, fica uma lição maior do que qualquer estatística militar.',
+          'Em tempos barulhentos, um jovem simples da Virgínia mostrou ao mundo que a verdadeira vitória não está em vencer pelo medo, mas em amar até o último homem.'
+        ]
+      },
+      {
+        num: 87,
+        running: 'Fontes & Colofão',
+        title: 'Referências e Colofão',
+        subtitle: 'Fontes históricas, acervos fotográficos e ficha editorial',
+        paragraphs: [
+          'Referências: Booton Herndon, The Unlikeliest Hero (1967); Frances M. Doss, Desmond Doss: Conscientious Objector (2005); Arquivos Nacionais dos EUA (NARA) e Museu Nacional da 2ª Guerra Mundial; Wikimedia Commons (fotos em domínio público e CC); documentário The Conscientious Objector (2004); filme Hacksaw Ridge (2016).',
+          'Colofão: Edição digital de 88 páginas composta em Playfair Display (títulos), Lato Regular (subtítulos) e Open Sans Regular (texto corrido com entrelinha 1,5).'
+        ]
+      },
+      // 88 - CONTRACAPA COLORIDA
+      {
+        num: 88,
+        type: 'backcover',
+        title: 'Até o Último Homem',
+        subtitle: 'Biografia Ilustrada de Desmond T. Doss · 88 Páginas',
+        paragraphs: [
+          '“Enquanto o mundo inteiro está tentando se destruir, não parece tão errado tentar reconstruir um pouco.”',
+          'Desmond Thomas Doss (7 de fevereiro de 1919 — 23 de março de 2006) enfrentou Guam, Leyte e o paredão infernal de Okinawa armado apenas com sua fé, suas ataduras e um coração incapaz de abandonar um amigo.'
+        ]
+      }
+    ];
+
+    let currentPage = 1;
+    let allPagesMode = false;
+
+    const bookStage = document.getElementById('bookStage');
+    const pageInput = document.getElementById('pageInput');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnMode = document.getElementById('btnMode');
+    const btnDownloadPdf = document.getElementById('btnDownloadPdf');
+    const btnDownloadPdfBottom = document.getElementById('btnDownloadPdfBottom');
+    const btnToc = document.getElementById('btnToc');
+    const btnCloseToc = document.getElementById('btnCloseToc');
+    const tocDrawer = document.getElementById('tocDrawer');
+    const tocList = document.getElementById('tocList');
+    const progressFill = document.getElementById('progressFill');
+
+    function createPageElement(p) {
+      const section = document.createElement('section');
+      section.id = `pagina-${p.num}`;
+
+      if (p.type === 'cover') {
+        section.className = 'book-page cover-hero';
+        section.innerHTML = `
+          <div class="page-content">
+            <div class="cover-top-strip">A História Real Que Inspirou o Filme Vencedor do Oscar</div>
+            <div class="cover-photo-frame">
+              <img src="${p.image.url}" alt="Desmond T. Doss em Hacksaw Ridge, 1945" referrerpolicy="no-referrer" onerror="this.parentElement.style.display='none'" />
+              <div class="cover-photo-overlay"></div>
+              <div class="cover-photo-caption">Foto real (1945): Desmond T. Doss no topo da Escarpa Maeda, Okinawa</div>
+            </div>
+            <div class="cover-bio-word">BIOGRAFIA</div>
+            <h1 class="title-cover">${p.title}</h1>
+            <p class="subtitle-cover">${p.subtitle}</p>
+            <p class="cover-desc">${p.paragraphs[0]}</p>
+          </div>
+          <div class="cover-footer-bar">
+            <span>Desmond Thomas Doss (1919–2006)</span>
+            <span>Edição Ilustrada · 88 Páginas</span>
+          </div>
+        `;
+        return section;
+      }
+
+      if (p.type === 'backcover') {
+        section.className = 'book-page backcover-hero';
+        section.innerHTML = `
+          <div class="page-content" style="justify-content:center;">
+            <div class="cover-top-strip">Contracapa · Fim da Obra</div>
+            <div class="cover-bio-word" style="font-size:16pt; margin-bottom:10px;">BIOGRAFIA</div>
+            <h1 class="title-cover">${p.title}</h1>
+            <p class="subtitle-cover">${p.subtitle}</p>
+            <p class="cover-desc" style="font-style:italic; color:#ffe3b0;">${p.paragraphs[0]}</p>
+            <p class="cover-desc">${p.paragraphs[1]}</p>
+          </div>
+          <div class="cover-footer-bar">
+            <span>Página 88 de 88</span>
+            <span>Memória de Coragem &amp; Consciência</span>
+          </div>
+        `;
+        return section;
+      }
+
+      section.className = 'book-page';
+
+      let mediaHtml = '';
+      if (p.image) {
+        mediaHtml = `
+          <figure class="media-figure">
+            <img src="${p.image.url}" alt="${p.image.caption}" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentElement.style.display='none'" />
+            <figcaption class="media-caption">${p.image.caption}</figcaption>
+          </figure>
+        `;
+      }
+
+      let bodyHtml = '';
+      if (p.paragraphs && p.paragraphs.length) {
+        bodyHtml += `<div class="body-text">${p.paragraphs.map(txt => `<p>${txt}</p>`).join('')}</div>`;
+      }
+      if (p.callout) {
+        bodyHtml += `
+          <div class="callout-box">
+            <div class="callout-label">${p.callout.label}</div>
+            <p>${p.callout.text}</p>
+          </div>
+        `;
+      }
+      if (p.quote) {
+        bodyHtml += `
+          <blockquote class="quote-block">
+            <p>${p.quote.text}</p>
+            <div class="quote-author">${p.quote.author}</div>
+          </blockquote>
+        `;
+      }
+      if (p.list && p.list.length) {
+        bodyHtml += `
+          <ul class="clean-list">
+            ${p.list.map(item => `<li><span>${item[0]}</span><span class="muted">${item[1]}</span></li>`).join('')}
+          </ul>
+        `;
+      }
+
+      section.innerHTML = `
+        <div class="page-content">
+          <div class="page-running-head">
+            <span>${p.running || 'Até o Último Homem'}</span>
+            <span>Pág. ${p.num}</span>
+          </div>
+          <h1 class="title-main">${p.title}</h1>
+          <p class="subtitle-main">${p.subtitle}</p>
+          <div class="rule-accent"></div>
+          ${mediaHtml}
+          ${bodyHtml}
+        </div>
+        <div class="page-footer">
+          <span>Até o Último Homem · Biografia de Desmond T. Doss</span>
+          <span>Página ${p.num} de 88</span>
+        </div>
+      `;
+      return section;
+    }
+
+    function render() {
+      bookStage.innerHTML = '';
+      if (allPagesMode) {
+        document.body.classList.add('all-pages-mode');
+        PAGES.forEach(p => bookStage.appendChild(createPageElement(p)));
+        btnMode.textContent = 'Modo Página Única';
+      } else {
+        document.body.classList.remove('all-pages-mode');
+        const p = PAGES[currentPage - 1];
+        bookStage.appendChild(createPageElement(p));
+        pageInput.value = currentPage;
+        btnPrev.disabled = currentPage <= 1;
+        btnNext.disabled = currentPage >= PAGES.length;
+        progressFill.style.width = `${(currentPage / PAGES.length) * 100}%`;
+        btnMode.textContent = 'Ver Todas (88)';
+      }
+    }
+
+    function goToPage(num) {
+      const target = Math.max(1, Math.min(PAGES.length, Number(num) || 1));
+      currentPage = target;
+      if (allPagesMode) {
+        const el = document.getElementById(`pagina-${target}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function buildToc() {
+      const chapters = PAGES.filter(p =>
+        [1, 8, 9, 16, 22, 28, 34, 43, 50, 56, 64, 75, 81, 82, 84, 86, 88].includes(p.num)
+      );
+      tocList.innerHTML = chapters.map(c => `
+        <li class="toc-item">
+          <button class="toc-link" data-page="${c.num}">
+            <span>${c.num === 1 ? 'Capa: ' + c.title : c.num === 88 ? 'Contracapa' : c.title}</span>
+            <span class="toc-page-num">p. ${c.num}</span>
+          </button>
+        </li>
+      `).join('');
+
+      tocList.querySelectorAll('.toc-link').forEach(btn => {
+        btn.addEventListener('click', () => {
+          tocDrawer.classList.remove('open');
+          goToPage(btn.dataset.page);
+        });
+      });
+    }
+
+    // Carregamento seguro de imagem para DataURL para incluir no PDF sem travar por CORS
+    function loadImageAsDataURL(url, timeoutMs = 4500) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) { settled = true; resolve(null); }
+        }, timeoutMs);
+
+        img.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try {
+            const canvas = document.createElement('canvas');
+            const maxW = 900;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve({
+              dataUrl: canvas.toDataURL('image/jpeg', 0.82),
+              w: canvas.width,
+              h: canvas.height
+            });
+          } catch (e) {
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+        };
+        img.src = url;
+      });
+    }
+
+    async function generateRealPDF() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('A biblioteca de PDF está carregando ou indisponível offline. Tentando modo de impressão do navegador...');
+        try { window.print(); } catch (e) {}
+        return;
+      }
+
+      const buttons = [btnDownloadPdf, btnDownloadPdfBottom];
+      buttons.forEach(b => { b.disabled = true; b.textContent = 'Preparando PDF...'; });
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const W = 210;
+        const H = 297;
+        const M = 22; // Margem generosa
+
+        // Pré-carrega imagens utilizadas nas páginas
+        const imgCache = {};
+        const uniqueUrls = [...new Set(PAGES.filter(p => p.image).map(p => p.image.url))];
+        for (let i = 0; i < uniqueUrls.length; i++) {
+          buttons.forEach(b => b.textContent = `Baixando fotos (${i + 1}/${uniqueUrls.length})...`);
+          imgCache[uniqueUrls[i]] = await loadImageAsDataURL(uniqueUrls[i]);
+        }
+
+        buttons.forEach(b => b.textContent = 'Montando 88 páginas...');
+
+        PAGES.forEach((p, idx) => {
+          if (idx > 0) doc.addPage();
+
+          if (p.type === 'cover') {
+            // Fundo colorido em degradê para a capa
+            const steps = 60;
+            for (let s = 0; s < steps; s++) {
+              const t = s / steps;
+              const r = Math.round(27 + t * (210 - 27));
+              const g = Math.round(10 + t * (120 - 10));
+              const b = Math.round(8 + t * (40 - 8));
+              doc.setFillColor(r, g, b);
+              doc.rect(0, (H / steps) * s, W, H / steps + 0.6, 'F');
+            }
+
+            doc.setTextColor(247, 217, 156);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.text('A HISTÓRIA REAL QUE INSPIROU O FILME VENCEDOR DO OSCAR', M, 24);
+            doc.setDrawColor(247, 217, 156);
+            doc.line(M, 28, W - M, 28);
+
+            let y = 38;
+            const loaded = p.image ? imgCache[p.image.url] : null;
+            if (loaded) {
+              const boxW = W - M * 2;
+              const boxH = 92;
+              doc.addImage(loaded.dataUrl, 'JPEG', M, y, boxW, boxH);
+              doc.setDrawColor(247, 217, 156);
+              doc.rect(M, y, boxW, boxH);
+              y += boxH + 14;
+            } else {
+              y = 82;
+            }
+
+            doc.setTextColor(247, 200, 109);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(22);
+            doc.text('B I O G R A F I A', M, y);
+            y += 14;
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('times', 'bold');
+            doc.setFontSize(32);
+            const titleLines = doc.splitTextToSize(p.title, W - M * 2);
+            doc.text(titleLines, M, y);
+            y += titleLines.length * 12 + 4;
+
+            doc.setTextColor(247, 230, 207);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(14);
+            const subLines = doc.splitTextToSize(p.subtitle, W - M * 2);
+            doc.text(subLines, M, y);
+            y += subLines.length * 7 + 8;
+
+            doc.setFontSize(11);
+            const descLines = doc.splitTextToSize(p.paragraphs[0], W - M * 2);
+            doc.text(descLines, M, y);
+
+            doc.setDrawColor(247, 217, 156);
+            doc.line(M, H - 24, W - M, H - 24);
+            doc.setFontSize(9.5);
+            doc.setTextColor(246, 216, 168);
+            doc.text('Desmond Thomas Doss (1919–2006)', M, H - 16);
+            doc.text('Edição Ilustrada · 88 Páginas', W - M, H - 16, { align: 'right' });
+            return;
+          }
+
+          if (p.type === 'backcover') {
+            doc.setFillColor(45, 14, 10);
+            doc.rect(0, 0, W, H, 'F');
+            doc.setTextColor(247, 200, 109);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(14);
+            doc.text('CONTRACAPA · FIM DA OBRA', M, 60);
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('times', 'bold');
+            doc.setFontSize(28);
+            doc.text(p.title, M, 78);
+
+            doc.setTextColor(247, 230, 207);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(13.5);
+            doc.text(doc.splitTextToSize(p.subtitle, W - M * 2), M, 90);
+
+            let y = 112;
+            p.paragraphs.forEach((txt, i) => {
+              doc.setFont('helvetica', i === 0 ? 'italic' : 'normal');
+              doc.setFontSize(11.5);
+              const lines = doc.splitTextToSize(txt, W - M * 2);
+              doc.text(lines, M, y);
+              y += lines.length * 6.5 + 8;
+            });
+
+            doc.setFontSize(9.5);
+            doc.setTextColor(246, 216, 168);
+            doc.text('Página 88 de 88 · Até o Último Homem — Biografia de Desmond T. Doss', M, H - 18);
+            return;
+          }
+
+          // Páginas internas brancas
+          doc.setFillColor(255, 255, 255);
+          doc.rect(0, 0, W, H, 'F');
+
+          // Cabeçalho discreto
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(120, 126, 134);
+          doc.text((p.running || 'ATÉ O ÚLTIMO HOMEM').toUpperCase(), M, 18);
+          doc.text(`Pág. ${p.num}`, W - M, 18, { align: 'right' });
+          doc.setDrawColor(235, 237, 240);
+          doc.line(M, 21, W - M, 21);
+
+          let y = 34;
+
+          // Título Principal (Playfair -> Times Bold equivalente em PDF nativo, 24pt)
+          doc.setFont('times', 'bold');
+          doc.setFontSize(22);
+          doc.setTextColor(27, 30, 35);
+          const tLines = doc.splitTextToSize(p.title, W - M * 2);
+          doc.text(tLines, M, y);
+          y += tLines.length * 9 + 2;
+
+          // Subtítulo (Lato Regular -> Helvetica Normal, 14pt)
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(13.5);
+          doc.setTextColor(80, 86, 94);
+          const sLines = doc.splitTextToSize(p.subtitle, W - M * 2);
+          doc.text(sLines, M, y);
+          y += sLines.length * 6 + 4;
+
+          // Linha dourada de destaque
+          doc.setDrawColor(184, 134, 59);
+          doc.setLineWidth(0.7);
+          doc.line(M, y, M + 18, y);
+          doc.setLineWidth(0.2);
+          y += 10;
+
+          // Imagem histórica se existir
+          if (p.image && imgCache[p.image.url]) {
+            const pic = imgCache[p.image.url];
+            const maxImgW = W - M * 2;
+            const maxImgH = 74;
+            const ratio = Math.min(maxImgW / pic.w, maxImgH / pic.h);
+            const drawW = pic.w * ratio;
+            const drawH = pic.h * ratio;
+            doc.addImage(pic.dataUrl, 'JPEG', M, y, drawW, drawH);
+            y += drawH + 4;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(95, 100, 108);
+            const capLines = doc.splitTextToSize(p.image.caption, W - M * 2);
+            doc.text(capLines, M, y);
+            y += capLines.length * 4.2 + 8;
+          }
+
+          // Parágrafos (Open Sans Regular -> Helvetica Normal, 11.5pt, entrelinha 1.5)
+          if (p.paragraphs && p.paragraphs.length) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.setTextColor(27, 30, 35);
+            p.paragraphs.forEach(txt => {
+              const lines = doc.splitTextToSize(txt, W - M * 2);
+              doc.text(lines, M, y, { lineHeightFactor: 1.48 });
+              y += lines.length * 6.1 + 5;
+            });
+          }
+
+          // Quadro de destaque
+          if (p.callout) {
+            y += 2;
+            const boxLines = doc.splitTextToSize(p.callout.text, W - M * 2 - 10);
+            const boxH = boxLines.length * 5.6 + 14;
+            doc.setFillColor(252, 249, 244);
+            doc.rect(M, y, W - M * 2, boxH, 'F');
+            doc.setDrawColor(143, 36, 25);
+            doc.setLineWidth(1);
+            doc.line(M, y, M, y + boxH);
+            doc.setLineWidth(0.2);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(143, 36, 25);
+            doc.text(p.callout.label.toUpperCase(), M + 5, y + 6);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(10.5);
+            doc.setTextColor(76, 82, 90);
+            doc.text(boxLines, M + 5, y + 12, { lineHeightFactor: 1.45 });
+            y += boxH + 6;
+          }
+
+          // Citação
+          if (p.quote) {
+            y += 2;
+            const qLines = doc.splitTextToSize(p.quote.text, W - M * 2 - 8);
+            doc.setDrawColor(184, 134, 59);
+            doc.setLineWidth(0.8);
+            doc.line(M, y, M, y + qLines.length * 6 + 9);
+            doc.setLineWidth(0.2);
+
+            doc.setFont('helvetica', 'italic');
+            doc.setFontSize(11);
+            doc.setTextColor(76, 82, 90);
+            doc.text(qLines, M + 5, y + 4);
+            y += qLines.length * 6 + 5;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(120, 126, 134);
+            doc.text(p.quote.author, M + 5, y);
+            y += 8;
+          }
+
+          // Lista (Sumário / Cronologia / Medalhas)
+          if (p.list && p.list.length) {
+            p.list.forEach(item => {
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(10.5);
+              doc.setTextColor(27, 30, 35);
+              const leftLines = doc.splitTextToSize(item[0], W - M * 2 - 28);
+              doc.text(leftLines, M, y);
+              doc.setTextColor(118, 125, 135);
+              doc.text(item[1], W - M, y, { align: 'right' });
+              y += leftLines.length * 5.6 + 2;
+              doc.setDrawColor(240, 241, 243);
+              doc.line(M, y, W - M, y);
+              y += 6;
+            });
+          }
+
+          // Rodapé
+          doc.setDrawColor(235, 237, 240);
+          doc.line(M, H - 20, W - M, H - 20);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(9);
+          doc.setTextColor(120, 126, 134);
+          doc.text('Até o Último Homem · Biografia de Desmond T. Doss', M, H - 13);
+          doc.text(`Página ${p.num} de 88`, W - M, H - 13, { align: 'right' });
+        });
+
+        doc.save('Ate-o-Ultimo-Homem-Biografia-Desmond-Doss.pdf');
+      } catch (err) {
+        console.error(err);
+        alert('Não foi possível gerar o PDF automático neste ambiente. Tente abrir o arquivo index.html diretamente no navegador.');
+      } finally {
+        btnDownloadPdf.disabled = false;
+        btnDownloadPdf.textContent = '⬇ Baixar PDF (88 Págs)';
+        btnDownloadPdfBottom.disabled = false;
+        btnDownloadPdfBottom.textContent = '⬇ Baixar PDF';
+      }
+    }
+
+    btnPrev.addEventListener('click', () => goToPage(currentPage - 1));
+    btnNext.addEventListener('click', () => goToPage(currentPage + 1));
+
+    pageInput.addEventListener('change', (e) => goToPage(e.target.value));
+    pageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') goToPage(e.target.value);
+    });
+
+    btnMode.addEventListener('click', () => {
+      allPagesMode = !allPagesMode;
+      render();
+      if (allPagesMode) {
+        const el = document.getElementById(`pagina-${currentPage}`);
+        if (el) el.scrollIntoView();
+      }
+    });
+
+    btnDownloadPdf.addEventListener('click', generateRealPDF);
+    btnDownloadPdfBottom.addEventListener('click', generateRealPDF);
+
+    btnToc.addEventListener('click', () => tocDrawer.classList.add('open'));
+    btnCloseToc.addEventListener('click', () => tocDrawer.classList.remove('open'));
+
+    document.addEventListener('keydown', (e) => {
+      if (allPagesMode || document.activeElement === pageInput) return;
+      if (e.key === 'ArrowLeft') goToPage(currentPage - 1);
+      if (e.key === 'ArrowRight') goToPage(currentPage + 1);
+    });
+
+    buildToc();
+    render();
+  </script>
+</body>
+</html>
