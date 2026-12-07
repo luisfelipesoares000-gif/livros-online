@@ -3154,4 +3154,2094 @@
       const sig = `${book.title}|${book.subtitle}|${book.category}|${book.period}|${book.coverConfig?.motif}|${book.coverConfig?.palette?.bg1}|${thumb ? 't' : 'f'}`;
       const cached = coverCache.get(book.id + (thumb ? '_t' : '_f'));
       if (cached && cached.sig === sig) return cached.url;
-      const canvas
+      const canvas javascript
+    function getCoverDataUrl(book, thumb = false) {
+      const sig = `${book.title}|${book.subtitle}|${book.category}|${book.period}|${book.coverConfig?.motif}|${book.coverConfig?.palette?.bg1}|${thumb ? 't' : 'f'}`;
+      const cached = coverCache.get(book.id + (thumb ? '_t' : '_f'));
+      if (cached && cached.sig === sig) return cached.url;
+      const canvas = renderBookCoverCanvas(book, thumb ? 440 : 1200, thumb ? 660 : 1800);
+      const url = canvas.toDataURL('image/jpeg', thumb ? 0.86 : 0.94);
+      coverCache.set(book.id + (thumb ? '_t' : '_f'), { sig, url });
+      return url;
+    }
+
+    function invalidateCoverCache(bookId) {
+      coverCache.delete(bookId + '_t');
+      coverCache.delete(bookId + '_f');
+    }
+
+    async function downloadCoverImage(bookId, format = 'png') {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      try {
+        const canvas = renderBookCoverCanvas(book, 1200, 1800);
+        const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+        const ext = format === 'jpg' ? 'jpg' : 'png';
+        canvas.toBlob((blob) => {
+          if (!blob) return showToast('Erro ao gerar imagem da capa.', 'error');
+          downloadBlob(blob, `${slugify(book.title)}-capa.${ext}`);
+          showToast(`Capa baixada em ${ext.toUpperCase()} (1200×1800 px).`, 'success');
+        }, mime, 0.95);
+      } catch (err) {
+        showToast('Falha ao exportar capa: ' + err.message, 'error');
+      }
+    }
+
+    async function copyCoverImage(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      try {
+        const canvas = renderBookCoverCanvas(book, 1200, 1800);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (navigator.clipboard && window.ClipboardItem && blob) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('Imagem da capa copiada para a área de transferência!', 'success');
+        } else {
+          showToast('Seu navegador restringe cópia direta de imagem. Use "Baixar PNG".', 'info');
+        }
+      } catch {
+        showToast('Não foi possível copiar a imagem diretamente neste navegador; use Baixar PNG/JPG.', 'info');
+      }
+    }
+
+    function cycleBookCoverStyle(bookId, refreshFn) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const curIdx = PALETTES.findIndex(p => p.bg1 === book.coverConfig?.palette?.bg1);
+      const nextPal = PALETTES[(curIdx + 1) % PALETTES.length];
+      const curMotifIdx = MOTIFS.indexOf(book.coverConfig?.motif || 'compass');
+      const nextMotif = MOTIFS[(curMotifIdx + 1) % MOTIFS.length];
+      book.coverConfig = {
+        ...book.coverConfig,
+        palette: nextPal,
+        motif: nextMotif
+      };
+      book.updatedAt = Date.now();
+      invalidateCoverCache(book.id);
+      dbPutBook(book).then(() => {
+        showToast('Novo projeto visual da capa aplicado!', 'success');
+        if (typeof refreshFn === 'function') refreshFn();
+        renderAllViews();
+      });
+    }
+
+    function openCoverLightbox(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const url = getCoverDataUrl(book, false);
+      document.getElementById('lightboxTitle').textContent = `Capa Editorial — ${book.title}`;
+      document.getElementById('lightboxImg').src = url;
+      document.getElementById('lightboxActions').innerHTML = `
+        <button class="btn btn-primary btn-sm" onclick="downloadCoverImage('${book.id}','png')">Baixar PNG (1200×1800)</button>
+        <button class="btn btn-gold btn-sm" onclick="downloadCoverImage('${book.id}','jpg')">Baixar JPG (1200×1800)</button>
+        <button class="btn btn-sm" onclick="copyCoverImage('${book.id}')">Copiar Imagem</button>
+        <button class="btn btn-sm" onclick="cycleBookCoverStyle('${book.id}', () => openCoverLightbox('${book.id}'))">Alternar Estilo da Capa</button>
+      `;
+      openModal('coverLightboxModal');
+    }
+
+    // -------------------------------------------------------------------------
+    // REAL A5 PAGINATION ENGINE (SINGLE SOURCE OF TRUTH WITH PDF)
+    // -------------------------------------------------------------------------
+    function getMeasureDoc(typography) {
+      if (window.jspdf && window.jspdf.jsPDF) {
+        if (!window._measureJsPdfDoc) {
+          window._measureJsPdfDoc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
+        }
+        return window._measureJsPdfDoc;
+      }
+      return null;
+    }
+
+    function splitLinesReal(text, maxWidthMm, fontSizePt, fontStyle = 'normal') {
+      const doc = getMeasureDoc();
+      const str = String(text || '').replace(/\r/g, '');
+      if (doc) {
+        doc.setFont('times', fontStyle);
+        doc.setFontSize(fontSizePt);
+        return doc.splitTextToSize(str, maxWidthMm);
+      }
+      // Proportional fallback if offline without jsPDF
+      const approxCharMm = fontSizePt * 0.175;
+      const maxChars = Math.max(24, Math.floor(maxWidthMm / approxCharMm));
+      const words = str.split(/\s+/);
+      const lines = [];
+      let cur = '';
+      for (const w of words) {
+        const test = cur ? cur + ' ' + w : w;
+        if (test.length > maxChars && cur) {
+          lines.push(cur);
+          cur = w;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+
+    function clampTypography(typo = {}) {
+      const fontSizePt = Math.min(11.0, Math.max(9.8, Number(typo.fontSizePt) || 10.5));
+      const lineHeight = Math.min(1.62, Math.max(1.44, Number(typo.lineHeight) || 1.54));
+      const marginMm = Math.min(20, Math.max(16, Number(typo.marginMm) || 18));
+      return { fontSizePt, lineHeight, marginMm };
+    }
+
+    function hasSubstantiveContent(book) {
+      if (!book || !book.title || !book.synopsis || !book.introduction || !book.conclusion) return false;
+      if (!Array.isArray(book.chapters) || book.chapters.length < 6) return false;
+      if (!Array.isArray(book.references) || book.references.length < 1) return false;
+      const seenParas = new Set();
+      for (const ch of book.chapters) {
+        const txt = String(ch.content || '').trim();
+        if (txt.length < 350) return false;
+        if (txt.includes('esboço factual estruturado pronto para expansão')) return false;
+        const firstLine = txt.split('\n')[0].trim();
+        if (firstLine.length > 40 && seenParas.has(firstLine)) return false;
+        seenParas.add(firstLine);
+      }
+      return true;
+    }
+
+    function paginateSectionFlow(title, kicker, rawText, typo, startPageNumber) {
+      const pageW = 148;
+      const pageH = 210;
+      const margin = typo.marginMm;
+      const contentW = pageW - margin * 2;
+      const topY = margin + 10;
+      const bottomY = pageH - margin - 9;
+      const lineStepMm = (typo.fontSizePt * 0.352778) * typo.lineHeight;
+
+      const pages = [];
+      let currentLines = []; // array of { text, y, isTitle, isKicker, indent }
+      let y = topY;
+
+      function pushPage() {
+        pages.push({
+          type: 'flow',
+          pageNumber: startPageNumber + pages.length,
+          sectionTitle: title,
+          kicker,
+          items: currentLines
+        });
+        currentLines = [];
+        y = topY;
+      }
+
+      // Section Header on first page of section
+      if (kicker) {
+        currentLines.push({ text: kicker.toUpperCase(), y, type: 'kicker' });
+        y += 6.5;
+      }
+      const titleLines = splitLinesReal(title, contentW, 15.5, 'bold');
+      titleLines.forEach((tl) => {
+        currentLines.push({ text: tl, y, type: 'heading' });
+        y += 7.2;
+      });
+      currentLines.push({ type: 'rule', y: y - 1.5 });
+      y += 5;
+
+      const paragraphs = String(rawText || '')
+        .split(/\n\s*\n/)
+        .map(p => p.trim())
+        .filter(Boolean);
+
+      paragraphs.forEach((para, pIdx) => {
+        const lines = splitLinesReal(para, contentW, typo.fontSizePt, 'normal');
+        lines.forEach((ln, lIdx) => {
+          // Widow/orphan mild guard: if only 1 line remains and next line wouldn't fit
+          if (y + lineStepMm > bottomY) {
+            pushPage();
+          }
+          currentLines.push({
+            text: ln,
+            y,
+            type: 'body',
+            isFirstLineOfPara: lIdx === 0 && pIdx > 0
+          });
+          y += lineStepMm;
+        });
+        y += lineStepMm * 0.48; // Paragraph gap
+      });
+
+      if (currentLines.length > 0 || pages.length === 0) {
+        pushPage();
+      }
+      return pages;
+    }
+
+    function buildBookLayout(book) {
+      const typo = clampTypography(book.typography);
+      const frontPages = [
+        { type: 'cover', pageNumber: 1, sectionTitle: 'Capa' },
+        { type: 'halftitle', pageNumber: 2, sectionTitle: 'Ficha Editorial' },
+        { type: 'titlepage', pageNumber: 3, sectionTitle: 'Folha de Rosto' },
+        { type: 'synopsis', pageNumber: 4, sectionTitle: 'Sinopse & Rigor Documental' },
+        { type: 'toc', pageNumber: 5, sectionTitle: 'Sumário', tocEntries: [] }
+      ];
+
+      let cursorPage = 6;
+      const bodyPages = [];
+      const tocEntries = [];
+      const sectionStats = [];
+
+      // 1. Introdução
+      const introPages = paginateSectionFlow('Introdução', 'Abertura da Obra', book.introduction, typo, cursorPage);
+      tocEntries.push({ label: 'Introdução', page: cursorPage });
+      sectionStats.push({ key: 'intro', label: 'Introdução', startPage: cursorPage, pageCount: introPages.length });
+      cursorPage += introPages.length;
+      bodyPages.push(...introPages);
+
+      // 2. Capítulos
+      (book.chapters || []).forEach((ch, idx) => {
+        const chPages = paginateSectionFlow(
+          ch.title || `Capítulo ${idx + 1}`,
+          `Capítulo ${idx + 1}`,
+          ch.content || ch.summary || '',
+          typo,
+          cursorPage
+        );
+        tocEntries.push({ label: `Cap. ${idx + 1}: ${ch.title}`, page: cursorPage });
+        sectionStats.push({ key: `ch-${idx}`, label: `Capítulo ${idx + 1}`, title: ch.title, startPage: cursorPage, pageCount: chPages.length });
+        cursorPage += chPages.length;
+        bodyPages.push(...chPages);
+      });
+
+      // 3. Conclusão
+      const concPages = paginateSectionFlow('Conclusão', 'Síntese Final', book.conclusion, typo, cursorPage);
+      tocEntries.push({ label: 'Conclusão', page: cursorPage });
+      sectionStats.push({ key: 'conclusion', label: 'Conclusão', startPage: cursorPage, pageCount: concPages.length });
+      cursorPage += concPages.length;
+      bodyPages.push(...concPages);
+
+      // 4. Referências & Notas Factuais
+      const refText = [
+        ...(book.references || []).map((r, i) => `[${i + 1}] ${r}`),
+        book.factNotes ? `\nNota de Verificação Histórica:\n${book.factNotes}` : ''
+      ].filter(Boolean).join('\n\n');
+      const refPages = paginateSectionFlow('Referências e Fontes Históricas', 'Aparato Bibliográfico', refText, typo, cursorPage);
+      tocEntries.push({ label: 'Referências e Fontes', page: cursorPage });
+      sectionStats.push({ key: 'references', label: 'Referências e Fontes', startPage: cursorPage, pageCount: refPages.length });
+      cursorPage += refPages.length;
+      bodyPages.push(...refPages);
+
+      // Populate TOC on Page 5
+      frontPages[4].tocEntries = tocEntries;
+
+      const allPages = [...frontPages, ...bodyPages];
+      return {
+        typography: typo,
+        pages: allPages,
+        totalPages: allPages.length,
+        tocEntries,
+        sectionStats,
+        substantive: hasSubstantiveContent(book)
+      };
+    }
+
+    function auditBookPagination(book, persist = false) {
+      const layout = buildBookLayout(book);
+      book.typography = layout.typography;
+      book.verifiedPages = layout.totalPages;
+      book.status = (layout.totalPages === TARGET_PAGES && layout.substantive) ? 'concluido' : 'em_producao';
+      if (persist) dbPutBook(book);
+      return layout;
+    }
+
+    async function verifyAllBooksPagination() {
+      let completed = 0;
+      let totalPages = 0;
+      for (const b of books) {
+        const lay = auditBookPagination(b, true);
+        if (b.status === 'concluido') completed++;
+        totalPages += lay.totalPages;
+      }
+      renderAllViews();
+      showToast(`Auditoria concluída: ${completed}/${books.length} livros com exatas 40 páginas verificadas (${totalPages} páginas reais medidas).`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // EXPORT PDF (EXACT MATCH WITH PAGINATION ENGINE)
+    // -------------------------------------------------------------------------
+    async function exportBookPDF(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return showToast('Biblioteca jsPDF indisponível offline. Conecte-se à internet para gerar PDF.', 'error');
+      }
+      try {
+        showToast('Montando PDF editorial A5...', 'info');
+        const layout = auditBookPagination(book, true);
+        const doc = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a5' });
+        const pageW = 148;
+        const pageH = 210;
+        const margin = layout.typography.marginMm;
+        const contentW = pageW - margin * 2;
+        const coverDataUrl = getCoverDataUrl(book, false);
+
+        layout.pages.forEach((pg, idx) => {
+          if (idx > 0) doc.addPage('a5', 'portrait');
+
+          if (pg.type === 'cover') {
+            doc.addImage(coverDataUrl, 'JPEG', 0, 0, pageW, pageH);
+            return;
+          }
+
+          if (pg.type === 'halftitle') {
+            doc.setFont('times', 'bold');
+            doc.setFontSize(13);
+            doc.setTextColor(30, 27, 24);
+            doc.text(book.title, pageW / 2, 74, { align: 'center', maxWidth: contentW });
+
+            doc.setDrawColor(176, 132, 59);
+            doc.setLineWidth(0.35);
+            doc.line(54, 86, 94, 86);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(95, 88, 80);
+            const ficha = [
+              `Editora Digital: JEUSUS É BOM`,
+              `Código de Catálogo: ${book.code}`,
+              `Coleção: ${book.category}`,
+              `Período Documentado: ${book.period}`,
+              `Formato Editorial: A5 (148 × 210 mm)`,
+              `Paginação Verificada: ${layout.totalPages} páginas (${book.status === 'concluido' ? 'CONCLUÍDO' : 'EM PRODUÇÃO'})`,
+              `Preço de Catálogo: ${formatBRL(book.price)}`
+            ];
+            let fy = 136;
+            ficha.forEach(line => {
+              doc.text(line, margin, fy);
+              fy += 5.2;
+            });
+            return;
+          }
+
+          if (pg.type === 'titlepage') {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(160, 118, 48);
+            doc.text(book.category.toUpperCase(), pageW / 2, 42, { align: 'center' });
+
+            doc.setFont('times', 'bold');
+            doc.setFontSize(22);
+            doc.setTextColor(25, 23, 20);
+            const tLines = doc.splitTextToSize(book.title, contentW - 8);
+            let ty = 68;
+            tLines.forEach(l => {
+              doc.text(l, pageW / 2, ty, { align: 'center' });
+              ty += 9.5;
+            });
+
+            doc.setFont('times', 'italic');
+            doc.setFontSize(11.5);
+            doc.setTextColor(75, 70, 65);
+            const sLines = doc.splitTextToSize(book.subtitle || '', contentW - 10);
+            ty += 4;
+            sLines.forEach(l => {
+              doc.text(l, pageW / 2, ty, { align: 'center' });
+              ty += 5.8;
+            });
+
+            doc.setDrawColor(176, 132, 59);
+            doc.line(58, ty + 6, 90, ty + 6);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(95, 88, 80);
+            doc.text(`Marco Cronológico: ${book.period}`, pageW / 2, ty + 16, { align: 'center' });
+
+            doc.setFont('times', 'bold');
+            doc.setFontSize(11);
+            doc.setTextColor(25, 23, 20);
+            doc.text('JEUSUS É BOM', pageW / 2, 176, { align: 'center' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 112, 102);
+            doc.text('EDITORA DIGITAL • OBRA DE REFERÊNCIA HISTÓRICA', pageW / 2, 182, { align: 'center' });
+            return;
+          }
+
+          if (pg.type === 'synopsis') {
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(160, 118, 48);
+            doc.text('SINOPSE EDITORIAL', margin, 26);
+
+            doc.setFont('times', 'normal');
+            doc.setFontSize(10.5);
+            doc.setTextColor(30, 27, 24);
+            const synLines = doc.splitTextToSize(book.synopsis, contentW);
+            let sy = 35;
+            synLines.forEach(l => {
+              doc.text(l, margin, sy);
+              sy += 5.6;
+            });
+
+            sy += 8;
+            doc.setDrawColor(215, 205, 190);
+            doc.line(margin, sy, pageW - margin, sy);
+            sy += 8;
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.5);
+            doc.setTextColor(160, 118, 48);
+            doc.text('NOTA DE RIGOR DOCUMENTAL E VERIFICAÇÃO', margin, sy);
+            sy += 7;
+
+            doc.setFont('times', 'italic');
+            doc.setFontSize(9.8);
+            doc.setTextColor(70, 65, 58);
+            const fnLines = doc.splitTextToSize(book.factNotes || 'Conteúdo fundamentado em fontes históricas verificáveis.', contentW);
+            fnLines.forEach(l => {
+              doc.text(l, margin, sy);
+              sy += 5.2;
+            });
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(130, 122, 112);
+            doc.text(String(pg.pageNumber), pageW / 2, pageH - 12, { align: 'center' });
+            return;
+          }
+
+          if (pg.type === 'toc') {
+            doc.setFont('times', 'bold');
+            doc.setFontSize(16);
+            doc.setTextColor(25, 23, 20);
+            doc.text('Sumário', margin, 28);
+            doc.setDrawColor(176, 132, 59);
+            doc.line(margin, 32, pageW - margin, 32);
+
+            let ty = 43;
+            doc.setFont('times', 'normal');
+            doc.setFontSize(10);
+            pg.tocEntries.forEach((entry) => {
+              const labelLines = doc.splitTextToSize(entry.label, contentW - 14);
+              labelLines.forEach((ll, lIdx) => {
+                doc.setTextColor(35, 32, 28);
+                doc.text(ll, margin, ty);
+                if (lIdx === labelLines.length - 1) {
+                  doc.setFont('courier', 'bold');
+                  doc.setTextColor(135, 98, 38);
+                  doc.text(String(entry.page), pageW - margin, ty, { align: 'right' });
+                  doc.setFont('times', 'normal');
+                }
+                ty += 5.3;
+              });
+              doc.setDrawColor(232, 224, 212);
+              doc.line(margin, ty - 2.5, pageW - margin, ty - 2.5);
+              ty += 2.6;
+            });
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(130, 122, 112);
+            doc.text(String(pg.pageNumber), pageW / 2, pageH - 12, { align: 'center' });
+            return;
+          }
+
+          // Standard Flow Page (Pages 6..End)
+          // Running Header
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(138, 129, 117);
+          doc.text(book.title.slice(0, 42), margin, margin - 4);
+          doc.text(pg.sectionTitle.slice(0, 32), pageW - margin, margin - 4, { align: 'right' });
+          doc.setDrawColor(230, 222, 210);
+          doc.setLineWidth(0.2);
+          doc.line(margin, margin - 2, pageW - margin, margin - 2);
+
+          pg.items.forEach((item) => {
+            if (item.type === 'kicker') {
+              doc.setFont('helvetica', 'bold');
+              doc.setFontSize(8);
+              doc.setTextColor(160, 118, 48);
+              doc.text(item.text, margin, item.y);
+            } else if (item.type === 'heading') {
+              doc.setFont('times', 'bold');
+              doc.setFontSize(15.5);
+              doc.setTextColor(25, 23, 20);
+              doc.text(item.text, margin, item.y);
+            } else if (item.type === 'rule') {
+              doc.setDrawColor(176, 132, 59);
+              doc.setLineWidth(0.35);
+              doc.line(margin, item.y, margin + 28, item.y);
+            } else if (item.type === 'body') {
+              doc.setFont('times', 'normal');
+              doc.setFontSize(layout.typography.fontSizePt);
+              doc.setTextColor(30, 27, 24);
+              const x = item.isFirstLineOfPara ? margin + 4.5 : margin;
+              doc.text(item.text, x, item.y);
+            }
+          });
+
+          // Running Footer Page Number
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(120, 112, 102);
+          doc.text(String(pg.pageNumber), pageW / 2, pageH - 11, { align: 'center' });
+        });
+
+        doc.save(`${slugify(book.title)}-jeusus-e-bom.pdf`);
+        showToast(`PDF gerado com ${layout.totalPages} páginas reais!`, 'success');
+      } catch (err) {
+        showToast('Erro ao gerar PDF: ' + err.message, 'error');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // EXPORT EPUB (STANDARDS-COMPLIANT ZIP VIA JSZIP)
+    // -------------------------------------------------------------------------
+    function toParagraphsXhtml(text) {
+      return String(text || '')
+        .split(/\n\s*\n/)
+        .map(p => p.trim())
+        .filter(Boolean)
+        .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br/>')}</p>`)
+        .join('\n');
+    }
+
+    async function exportBookEPUB(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      if (!window.JSZip) {
+        return showToast('Biblioteca JSZip indisponível offline. Conecte-se para gerar EPUB.', 'error');
+      }
+      try {
+        showToast('Empacotando arquivo EPUB editorial...', 'info');
+        const zip = new window.JSZip();
+        zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+
+        zip.file('META-INF/container.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/xhtml+xml" />
+  </rootfiles>
+</container>`.replace('application/xhtml+xml', 'application/oebps-package+xml'));
+
+        const coverCanvas = renderBookCoverCanvas(book, 1200, 1800);
+        const coverBlob = await new Promise(res => coverCanvas.toBlob(res, 'image/jpeg', 0.92));
+        zip.file('OEBPS/cover.jpg', coverBlob);
+
+        zip.file('OEBPS/styles.css', `
+body { font-family: Georgia, serif; line-height: 1.6; color: #1d1b18; margin: 6%; }
+h1, h2 { font-family: Georgia, serif; color: #181613; line-height: 1.2; }
+.kicker { font-family: sans-serif; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.14em; color: #926b2c; }
+p { text-align: justify; text-indent: 1.3em; margin: 0 0 0.75em 0; }
+p.no-indent { text-indent: 0; }
+hr { border: none; border-top: 1px solid #d4af6a; width: 35%; margin: 1em 0; }
+        `.trim());
+
+        const xhtmlWrap = (title, body) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pt-BR" lang="pt-BR">
+<head><meta charset="UTF-8" /><title>${escapeHtml(title)}</title><link rel="stylesheet" type="text/css" href="styles.css" /></head>
+<body>${body}</body></html>`;
+
+        zip.file('OEBPS/cover.xhtml', xhtmlWrap('Capa', `<div style="text-align:center;"><img src="cover.jpg" alt="Capa" style="max-width:100%;height:auto;" /></div>`));
+        zip.file('OEBPS/titlepage.xhtml', xhtmlWrap(book.title, `
+          <p class="kicker no-indent">${escapeHtml(book.category)}</p>
+          <h1>${escapeHtml(book.title)}</h1>
+          <p class="no-indent"><em>${escapeHtml(book.subtitle)}</em></p>
+          <hr/>
+          <p class="no-indent">Período: ${escapeHtml(book.period)}</p>
+          <p class="no-indent"><strong>JEUSUS É BOM — Editora Digital</strong> (${escapeHtml(book.code)})</p>
+          <h2>Sinopse</h2>
+          ${toParagraphsXhtml(book.synopsis)}
+          <p class="no-indent"><strong>Rigor Documental:</strong> ${escapeHtml(book.factNotes || '')}</p>
+        `));
+        zip.file('OEBPS/intro.xhtml', xhtmlWrap('Introdução', `<p class="kicker no-indent">Abertura</p><h1>Introdução</h1><hr/>${toParagraphsXhtml(book.introduction)}`));
+
+        const chFiles = [];
+        (book.chapters || []).forEach((ch, i) => {
+          const fname = `ch-${i + 1}.xhtml`;
+          chFiles.push({ fname, title: `Capítulo ${i + 1}: ${ch.title}` });
+          zip.file(`OEBPS/${fname}`, xhtmlWrap(ch.title, `<p class="kicker no-indent">Capítulo ${i + 1}</p><h1>${escapeHtml(ch.title)}</h1><hr/>${toParagraphsXhtml(ch.content)}`));
+        });
+
+        zip.file('OEBPS/conclusion.xhtml', xhtmlWrap('Conclusão', `<p class="kicker no-indent">Síntese</p><h1>Conclusão</h1><hr/>${toParagraphsXhtml(book.conclusion)}`));
+        const refsHtml = (book.references || []).map(r => `<p class="no-indent">• ${escapeHtml(r)}</p>`).join('\n');
+        zip.file('OEBPS/references.xhtml', xhtmlWrap('Referências', `<h1>Referências e Fontes Históricas</h1><hr/>${refsHtml}`));
+
+        const navItems = [
+          { href: 'titlepage.xhtml', title: 'Folha de Rosto & Sinopse' },
+          { href: 'intro.xhtml', title: 'Introdução' },
+          ...chFiles.map(c => ({ href: c.fname, title: c.title })),
+          { href: 'conclusion.xhtml', title: 'Conclusão' },
+          { href: 'references.xhtml', title: 'Referências e Fontes' }
+        ];
+
+        zip.file('OEBPS/nav.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="pt-BR">
+<head><meta charset="UTF-8" /><title>Sumário</title></head>
+<body><nav epub:type="toc" id="toc"><h1>Sumário</h1><ol>
+${navItems.map(n => `<li><a href="${n.href}">${escapeHtml(n.title)}</a></li>`).join('\n')}
+</ol></nav></body></html>`);
+
+        zip.file('OEBPS/toc.ncx', `<?xml version="1.0" encoding="UTF-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="urn:jeusus-e-bom:${escapeHtml(book.id)}" /></head>
+  <docTitle><text>${escapeHtml(book.title)}</text></docTitle>
+  <navMap>
+    ${navItems.map((n, idx) => `<navPoint id="np-${idx + 1}" playOrder="${idx + 1}"><navLabel><text>${escapeHtml(n.title)}</text></navLabel><content src="${n.href}" /></navPoint>`).join('\n')}
+  </navMap>
+</ncx>`);
+
+        const manifestItems = [
+          `<item id="cover-img" href="cover.jpg" media-type="image/jpeg" properties="cover-image" />`,
+          `<item id="css" href="styles.css" media-type="text/css" />`,
+          `<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav" />`,
+          `<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml" />`,
+          `<item id="cover" href="cover.xhtml" media-type="application/xhtml+xml" />`,
+          `<item id="titlepage" href="titlepage.xhtml" media-type="application/xhtml+xml" />`,
+          `<item id="intro" href="intro.xhtml" media-type="application/xhtml+xml" />`,
+          ...chFiles.map((c, i) => `<item id="ch${i + 1}" href="${c.fname}" media-type="application/xhtml+xml" />`),
+          `<item id="conclusion" href="conclusion.xhtml" media-type="application/xhtml+xml" />`,
+          `<item id="references" href="references.xhtml" media-type="application/xhtml+xml" />`
+        ].join('\n    ');
+
+        const spineItems = [
+          `<itemref idref="cover" />`,
+          `<itemref idref="titlepage" />`,
+          `<itemref idref="intro" />`,
+          ...chFiles.map((_, i) => `<itemref idref="ch${i + 1}" />`),
+          `<itemref idref="conclusion" />`,
+          `<itemref idref="references" />`
+        ].join('\n    ');
+
+        zip.file('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="BookId">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="BookId">urn:jeusus-e-bom:${escapeHtml(book.id)}</dc:identifier>
+    <dc:title>${escapeHtml(book.title)}</dc:title>
+    <dc:creator>JEUSUS É BOM Editora Digital</dc:creator>
+    <dc:language>pt-BR</dc:language>
+    <dc:description>${escapeHtml(book.synopsis)}</dc:description>
+    <meta name="cover" content="cover-img" />
+  </metadata>
+  <manifest>
+    ${manifestItems}
+  </manifest>
+  <spine toc="ncx">
+    ${spineItems}
+  </spine>
+</package>`);
+
+        const epubBlob = await zip.generateAsync({ type: 'blob', mimeType: 'application/epub+zip' });
+        downloadBlob(epubBlob, `${slugify(book.title)}-jeusus-e-bom.epub`);
+        showToast('Arquivo EPUB editorial gerado com sucesso!', 'success');
+      } catch (err) {
+        showToast('Erro ao gerar EPUB: ' + err.message, 'error');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // GEMINI API CLIENT & 40-PAGE AI EXPANSION ENGINE
+    // -------------------------------------------------------------------------
+    function getAISettings() {
+      return {
+        apiKey: localStorage.getItem('jeb_gemini_key') || '',
+        model: localStorage.getItem('jeb_gemini_model') || 'gemini-2.5-flash',
+        grounding: localStorage.getItem('jeb_gemini_grounding') !== 'false'
+      };
+    }
+
+    function refreshAIStatusUI() {
+      const cfg = getAISettings();
+      const pill = document.getElementById('apiStatusPill');
+      const keyInput = document.getElementById('geminiApiKeyInput');
+      const modelSel = document.getElementById('geminiModelSelect');
+      const groundChk = document.getElementById('geminiGroundingCheck');
+      if (keyInput && cfg.apiKey) keyInput.value = cfg.apiKey;
+      if (modelSel) modelSel.value = cfg.model;
+      if (groundChk) groundChk.checked = cfg.grounding;
+
+      if (cfg.apiKey) {
+        pill.className = 'status-badge status-concluido';
+        pill.textContent = `IA Conectada (${cfg.model})`;
+      } else {
+        pill.className = 'status-badge status-producao';
+        pill.textContent = 'IA: Modo Editorial Local';
+      }
+    }
+
+    function saveAISettings() {
+      const key = document.getElementById('geminiApiKeyInput').value.trim();
+      const model = document.getElementById('geminiModelSelect').value;
+      const grounding = document.getElementById('geminiGroundingCheck').checked;
+      if (key) localStorage.setItem('jeb_gemini_key', key);
+      localStorage.setItem('jeb_gemini_model', model);
+      localStorage.setItem('jeb_gemini_grounding', String(grounding));
+      refreshAIStatusUI();
+      showToast('Configurações de IA salvas localmente no navegador.', 'success');
+    }
+
+    function clearAISettings() {
+      localStorage.removeItem('jeb_gemini_key');
+      document.getElementById('geminiApiKeyInput').value = '';
+      refreshAIStatusUI();
+      showToast('Chave de API removida do navegador.', 'info');
+    }
+
+    async function callGeminiAPI(prompt, { useGrounding = false, expectJson = false } = {}) {
+      const cfg = getAISettings();
+      if (!cfg.apiKey) {
+        throw new Error('Configure sua chave da API Gemini em "Configurações & IA" para usar geração automática.');
+      }
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const body = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: expectJson ? 0.35 : 0.72,
+          maxOutputTokens: 8192
+        }
+      };
+      if (useGrounding && cfg.grounding) {
+        body.tools = [{ google_search: {} }];
+      }
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `Erro HTTP ${resp.status} da API Gemini.`);
+      }
+      const data = await resp.json();
+      const text = (data?.candidates?.[0]?.content?.parts || [])
+        .map(p => p.text || '')
+        .join('')
+        .trim();
+      if (!text) throw new Error('Resposta vazia recebida da API Gemini.');
+      return text;
+    }
+
+    function parseLooseJson(raw) {
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+      }
+      return JSON.parse(cleaned);
+    }
+
+    async function testGeminiConnection() {
+      const el = document.getElementById('aiTestResult');
+      el.textContent = 'Testando conexão com Google Gemini...';
+      try {
+        const out = await callGeminiAPI('Responda apenas com: CONEXÃO EDITORIAL OK', { useGrounding: false });
+        el.style.color = 'var(--accent-emerald)';
+        el.textContent = 'Sucesso: ' + out;
+        showToast('Conexão com Gemini verificada!', 'success');
+      } catch (err) {
+        el.style.color = 'var(--accent-danger)';
+        el.textContent = 'Falha: ' + err.message;
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Iterative Real-Pagination Expansion to hit EXACTLY 40 pages
+    async function autoReach40Pages(bookId, logCb = null) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const log = (m) => { if (logCb) logCb(m); };
+
+      let layout = auditBookPagination(book, true);
+      log(`Paginação inicial medida para "${book.title}": ${layout.totalPages} / 40 páginas.`);
+
+      // Phase A: If under 40 pages or chapters still contain draft boilerplate, expand sequentially
+      const totalChapters = book.chapters.length;
+      if (layout.totalPages < TARGET_PAGES || !layout.substantive) {
+        const deficitPages = Math.max(0, TARGET_PAGES - layout.totalPages);
+        // Roughly ~290 words per A5 page
+        const targetExtraWordsPerChapter = Math.max(550, Math.ceil((deficitPages * 310) / totalChapters));
+
+        for (let i = 0; i < totalChapters; i++) {
+          layout = auditBookPagination(book, false);
+          if (layout.totalPages >= TARGET_PAGES && layout.substantive) break;
+
+          const ch = book.chapters[i];
+          const prevSummary = i > 0 ? book.chapters[i - 1].summary : book.synopsis.slice(0, 260);
+          log(`Redigindo Capítulo ${i + 1}/${totalChapters}: "${ch.title}" (atual: ${layout.totalPages} págs.)...`);
+
+          const prompt = `Você é um editor e historiador sênior da editora brasileira JEUSUS É BOM.
+Escreva em português brasileiro elegante, fluido, humano e jornalístico-histórico o TEXTO INTEGRAL do Capítulo ${i + 1} do livro "${book.title}" (${book.subtitle}, período ${book.period}).
+
+Título do Capítulo ${i + 1}: ${ch.title}
+Resumo factual deste capítulo: ${ch.summary}
+Contexto do capítulo anterior (NÃO repita estas informações): ${prevSummary}
+Notas de rigor documental: ${book.factNotes}
+
+REGRAS OBRIGATÓRIAS:
+1. Extensão alvo: aproximadamente ${Math.min(1150, Math.max(700, targetExtraWordsPerChapter))} palavras divididas em 5 a 7 parágrafos densos e envolventes.
+2. NÃO inclua o título do capítulo no topo, apenas os parágrafos do corpo separados por linha em branco.
+3. NÃO invente falas ficcionais, citações falsas ou fatos não verificados. Se algo for incerto na historiografia, deixe explícito.
+4. Cada parágrafo deve avançar a narrativa histórica com datas, personagens reais, contexto material e fontes documentais.`;
+
+          const generated = await callGeminiAPI(prompt, { useGrounding: true });
+          book.chapters[i].content = generated.trim();
+          book.updatedAt = Date.now();
+          layout = auditBookPagination(book, true);
+          renderAllViews();
+        }
+      }
+
+      // Phase B: Fine-tune Introduction & Conclusion if still < 39 pages
+      layout = auditBookPagination(book, false);
+      if (layout.totalPages < TARGET_PAGES - 1) {
+        const missing = TARGET_PAGES - layout.totalPages;
+        log(`Faltam ${missing} páginas. Aprofundando Introdução e Conclusão com rigor histórico...`);
+        const introPrompt = `Escreva uma Introdução completa e envolvente (cerca de ${Math.min(900, 450 + missing * 120)} palavras, sem repetir capítulos) para o livro histórico "${book.title}" (${book.subtitle}). Apenas parágrafos em português brasileiro editorial, sem títulos.`;
+        book.introduction = (await callGeminiAPI(introPrompt, { useGrounding: false })).trim();
+
+        layout = auditBookPagination(book, true);
+        if (layout.totalPages < TARGET_PAGES) {
+          const stillMissing = TARGET_PAGES - layout.totalPages;
+          const concPrompt = `Escreva uma Conclusão historiográfica sólida (cerca de ${Math.min(850, 400 + stillMissing * 140)} palavras) sintetizando o legado real e as questões em aberto de "${book.title}". Apenas parágrafos em português brasileiro editorial, sem título.`;
+          book.conclusion = (await callGeminiAPI(concPrompt, { useGrounding: false })).trim();
+        }
+      }
+
+      // Phase C: Exact 40-page convergence loop (within strict human-readable typography limits + targeted micro-expansion/trimming)
+      for (let attempt = 0; attempt < 6; attempt++) {
+        layout = auditBookPagination(book, true);
+        if (layout.totalPages === TARGET_PAGES && layout.substantive) break;
+
+        if (layout.totalPages < TARGET_PAGES) {
+          const diff = TARGET_PAGES - layout.totalPages;
+          if (diff <= 2 && book.typography.lineHeight < 1.60) {
+            book.typography.fontSizePt = Math.min(10.9, Number((book.typography.fontSizePt + 0.15).toFixed(2)));
+            book.typography.lineHeight = Math.min(1.61, Number((book.typography.lineHeight + 0.04).toFixed(2)));
+          } else {
+            // Expand the shortest chapter naturally
+            let shortestIdx = 0;
+            book.chapters.forEach((c, idx) => {
+              if ((c.content || '').length < (book.chapters[shortestIdx].content || '').length) shortestIdx = idx;
+            });
+            const ch = book.chapters[shortestIdx];
+            log(`Ajuste fino (+${diff} págs.): acrescentando desdobramento documental ao Capítulo ${shortestIdx + 1}...`);
+            const addText = await callGeminiAPI(
+              `Acrescente 2 parágrafos novos e substantivos (cerca de ${diff * 260} palavras, sem repetir nada já escrito) que aprofundem aspectos documentais ou consequências práticas do capítulo "${ch.title}" do livro "${book.title}". Texto atual finaliza com: "${ch.content.slice(-300)}". Retorne apenas os 2 novos parágrafos.`,
+              { useGrounding: true }
+            );
+            book.chapters[shortestIdx].content = ch.content.trim() + '\n\n' + addText.trim();
+          }
+        } else if (layout.totalPages > TARGET_PAGES) {
+          const excess = layout.totalPages - TARGET_PAGES;
+          if (excess <= 3 && book.typography.fontSizePt > 9.9) {
+            book.typography.fontSizePt = Math.max(9.8, Number((book.typography.fontSizePt - 0.15).toFixed(2)));
+            book.typography.lineHeight = Math.max(1.44, Number((book.typography.lineHeight - 0.04).toFixed(2)));
+            book.typography.marginMm = Math.max(16, book.typography.marginMm - 0.5);
+          } else {
+            // Condense longest chapter cleanly without losing historical facts
+            let longestIdx = 0;
+            book.chapters.forEach((c, idx) => {
+              if ((c.content || '').length > (book.chapters[longestIdx].content || '').length) longestIdx = idx;
+            });
+            const ch = book.chapters[longestIdx];
+            log(`Ajuste fino (-${excess} págs.): enxugando estilo do Capítulo ${longestIdx + 1} preservando todos os fatos...`);
+            const condensed = await callGeminiAPI(
+              `Edite o texto abaixo reduzindo sua extensão em aproximadamente 20% por concisão estilística, SEM remover nenhuma data, nome próprio ou fato histórico importante:\n\n${ch.content}`,
+              { useGrounding: false }
+            );
+            book.chapters[longestIdx].content = condensed.trim();
+          }
+        }
+      }
+
+      layout = auditBookPagination(book, true);
+      renderAllViews();
+      log(`Resultado final verificado: ${layout.totalPages} / 40 páginas — Status: ${book.status.toUpperCase()}.`);
+      return layout;
+    }
+
+    // -------------------------------------------------------------------------
+    // 12-STEP "CRIAR NOVO LIVRO" PIPELINE WITH PERSISTENT CHECKPOINTS
+    // -------------------------------------------------------------------------
+    const PIPELINE_STEP_LABELS = [
+      'Definir tema real e escopo',
+      'Verificar unicidade no acervo',
+      'Criar título e subtítulo originais',
+      'Redigir sinopse e descrição comercial',
+      'Estruturar capítulos cronológicos',
+      'Escrever conteúdo completo',
+      'Auditar qualidade e fluidez textual',
+      'Verificar fatos e fontes reais',
+      'Gerar capa editorial profissional',
+      'Montar e-book estruturado',
+      'Verificar exatas 40 páginas A5',
+      'Publicar na Biblioteca Digital'
+    ];
+
+    let createState = {
+      stepStatus: Array(12).fill('pending'), // pending | running | done | error
+      lastCompletedStep: -1,
+      draftBook: null,
+      topic: '',
+      category: CATEGORIES[0],
+      period: '',
+      price: 29.90,
+      angle: ''
+    };
+
+    function renderPipelineSteps() {
+      const grid = document.getElementById('pipelineStepsGrid');
+      grid.innerHTML = PIPELINE_STEP_LABELS.map((lbl, idx) => {
+        const st = createState.stepStatus[idx] || 'pending';
+        const icon = st === 'done' ? '✓' : st === 'error' ? '!' : (idx + 1);
+        return `
+          <div class="step-card ${st}">
+            <div class="step-num">${icon}</div>
+            <div>
+              <div style="font-weight:600;color:var(--ink-primary);">Etapa ${idx + 1}</div>
+              <div style="color:var(--ink-secondary);">${escapeHtml(lbl)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const btnResume = document.getElementById('btnResumePipeline');
+      if (createState.lastCompletedStep >= 0 && createState.lastCompletedStep < 11) {
+        btnResume.style.display = 'inline-flex';
+        btnResume.textContent = `Retomar da Etapa ${createState.lastCompletedStep + 2}`;
+      } else {
+        btnResume.style.display = 'none';
+      }
+    }
+
+    function appendPipelineLog(msg) {
+      const box = document.getElementById('pipelineLogBox');
+      const time = new Date().toLocaleTimeString('pt-BR');
+      box.innerHTML += `\n[${time}] ${escapeHtml(msg)}`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function checkTopicUniqueness(topicStr) {
+      const normalize = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ');
+      const tokensA = new Set(normalize(topicStr).split(/\s+/).filter(w => w.length > 3));
+      if (tokensA.size === 0) return { unique: true, matches: [] };
+      const matches = [];
+      for (const b of books) {
+        const hay = normalize(`${b.title} ${b.subtitle} ${b.synopsis}`);
+        let hits = 0;
+        tokensA.forEach(t => { if (hay.includes(t)) hits++; });
+        const ratio = hits / tokensA.size;
+        if (ratio >= 0.55) matches.push({ book: b, ratio });
+      }
+      return { unique: matches.length === 0, matches };
+    }
+
+    async function saveCreateState() {
+      await dbSetMeta('create_pipeline_state', createState);
+    }
+
+    async function loadCreateState() {
+      const saved = await dbGetMeta('create_pipeline_state');
+      if (saved && Array.isArray(saved.stepStatus)) {
+        createState = saved;
+        document.getElementById('newTopicInput').value = saved.topic || '';
+        document.getElementById('newCategorySelect').value = saved.category || CATEGORIES[0];
+        document.getElementById('newPeriodInput').value = saved.period || '';
+        document.getElementById('newPriceInput').value = saved.price ?? 29.90;
+        document.getElementById('newAngleInput').value = saved.angle || '';
+      }
+      renderPipelineSteps();
+    }
+
+    async function resetCreateSession() {
+      createState = {
+        stepStatus: Array(12).fill('pending'),
+        lastCompletedStep: -1,
+        draftBook: null,
+        topic: '',
+        category: CATEGORIES[0],
+        period: '',
+        price: 29.90,
+        angle: ''
+      };
+      document.getElementById('newTopicInput').value = '';
+      document.getElementById('newPeriodInput').value = '';
+      document.getElementById('newAngleInput').value = '';
+      document.getElementById('uniquenessCheckMsg').textContent = '';
+      document.getElementById('pipelineLogBox').textContent = 'Sessão limpa. Informe um novo tema histórico real para iniciar.';
+      await saveCreateState();
+      renderPipelineSteps();
+    }
+
+    async function runCreatePipeline(startStep = 0) {
+      const topic = document.getElementById('newTopicInput').value.trim();
+      const category = document.getElementById('newCategorySelect').value;
+      const period = document.getElementById('newPeriodInput').value.trim() || 'Período Documentado';
+      const price = Math.max(0, Number(document.getElementById('newPriceInput').value) || 29.90);
+      const angle = document.getElementById('newAngleInput').value.trim();
+
+      if (!topic) return showToast('Informe o tema real do livro antes de iniciar.', 'error');
+      createState.topic = topic;
+      createState.category = category;
+      createState.period = period;
+      createState.price = price;
+      createState.angle = angle;
+
+      const btn = document.getElementById('btnRunFullPipeline');
+      btn.disabled = true;
+
+      const setStep = async (idx, status) => {
+        createState.stepStatus[idx] = status;
+        if (status === 'done' && idx > createState.lastCompletedStep) {
+          createState.lastCompletedStep = idx;
+        }
+        renderPipelineSteps();
+        await saveCreateState();
+      };
+
+      try {
+        // STEP 1: Tema
+        if (startStep <= 0) {
+          await setStep(0, 'running');
+          appendPipelineLog(`Etapa 1: Validando tema "${topic}" na categoria "${category}".`);
+          await setStep(0, 'done');
+        }
+
+        // STEP 2: Unicidade
+        if (startStep <= 1) {
+          await setStep(1, 'running');
+          const uniq = checkTopicUniqueness(topic);
+          const msgEl = document.getElementById('uniquenessCheckMsg');
+          if (!uniq.unique) {
+            const firstMatch = uniq.matches[0].book.title;
+            msgEl.style.color = 'var(--accent-danger)';
+            msgEl.textContent = `Atenção: tema semelhante a "${firstMatch}".`;
+            appendPipelineLog(`Etapa 2: Bloqueio preventivo — alta semelhança detectada com "${firstMatch}". Ajuste o tema para evitar repetição.`);
+            await setStep(1, 'error');
+            btn.disabled = false;
+            return showToast(`Tema muito próximo de "${firstMatch}". Escolha outro assunto ou enfoque distinto.`, 'error');
+          }
+          msgEl.style.color = 'var(--accent-emerald)';
+          msgEl.textContent = 'Tema inédito confirmado contra todas as obras do acervo!';
+          appendPipelineLog('Etapa 2: Unicidade confirmada frente às ' + books.length + ' obras existentes.');
+          await setStep(1, 'done');
+        }
+
+        // Initialize draft book if needed
+        if (!createState.draftBook) {
+          const nextNum = String(books.length + 1).padStart(3, '0');
+          createState.draftBook = {
+            id: `jeb-${Date.now().toString(36)}`,
+            code: `JEB-${nextNum}`,
+            title: topic,
+            subtitle: `Estudo histórico e documental (${period})`,
+            category,
+            period,
+            price,
+            synopsis: '',
+            commercialDescription: '',
+            introduction: '',
+            chapters: [],
+            conclusion: '',
+            references: [],
+            factNotes: '',
+            coverConfig: {
+              palette: PALETTES[books.length % PALETTES.length],
+              motif: MOTIFS[books.length % MOTIFS.length],
+              seriesLabel: category.toUpperCase()
+            },
+            typography: { fontSizePt: 10.5, lineHeight: 1.54, marginMm: 18 },
+            verifiedPages: 0,
+            status: 'em_producao',
+            updatedAt: Date.now()
+          };
+        }
+
+        const draft = createState.draftBook;
+
+        // STEP 3: Título & Subtítulo
+        if (startStep <= 2) {
+          await setStep(2, 'running');
+          appendPipelineLog('Etapa 3: Criando título editorial original e subtítulo informativo...');
+          const res = await callGeminiAPI(`Crie um título editorial elegante e um subtítulo informativo em português brasileiro para um livro histórico rigoroso sobre: "${topic}" (${period}). Diretriz adicional: ${angle || 'rigor documental'}. Não repita estes títulos já existentes: ${books.map(b => b.title).slice(0, 25).join('; ')}. Responda apenas em JSON válido: {"title":"...","subtitle":"..."}`, { useGrounding: true, expectJson: true });
+          const parsed = parseLooseJson(res);
+          draft.title = parsed.title || topic;
+          draft.subtitle = parsed.subtitle || draft.subtitle;
+          appendPipelineLog(`Título definido: "${draft.title}".`);
+          await setStep(2, 'done');
+        }
+
+        // STEP 4: Sinopse & Descrição comercial
+        if (startStep <= 3) {
+          await setStep(3, 'running');
+          appendPipelineLog('Etapa 4: Redigindo sinopse editorial e descrição comercial...');
+          const res = await callGeminiAPI(`Escreva em português brasileiro natural e profissional para o livro "${draft.title}: ${draft.subtitle}" (sobre "${topic}", ${period}):
+1) "synopsis": sinopse editorial de 2 parágrafos baseada em fatos reais verificáveis.
+2) "commercialDescription": texto comercial elegante de 1 parágrafo para loja de e-books.
+Responda estritamente em JSON válido: {"synopsis":"...","commercialDescription":"..."}`, { useGrounding: true, expectJson: true });
+          const parsed = parseLooseJson(res);
+          draft.synopsis = parsed.synopsis || '';
+          draft.commercialDescription = parsed.commercialDescription || '';
+          await setStep(3, 'done');
+        }
+
+        // STEP 5: Estrutura de capítulos
+        if (startStep <= 4) {
+          await setStep(4, 'running');
+          appendPipelineLog('Etapa 5: Estruturando 8 capítulos progressivos sem repetições...');
+          const res = await callGeminiAPI(`Estruture exatamente 8 capítulos cronológicos ou temáticos progressivos em português brasileiro para o livro "${draft.title}" (${draft.subtitle}, ${period}).
+Cada capítulo deve ter título distinto e resumo factual de 2 linhas com acontecimentos, datas e agentes reais.
+Responda em JSON válido: {"chapters":[{"title":"...","summary":"..."}]}`, { useGrounding: true, expectJson: true });
+          const parsed = parseLooseJson(res);
+          if (!Array.isArray(parsed.chapters) || parsed.chapters.length < 6) throw new Error('Estrutura de capítulos inválida.');
+          draft.chapters = parsed.chapters.map(c => ({ title: c.title, summary: c.summary, content: c.summary }));
+          await setStep(4, 'done');
+        }
+
+        // STEP 6: Conteúdo Completo
+        if (startStep <= 5) {
+          await setStep(5, 'running');
+          appendPipelineLog('Etapa 6: Redigindo Introdução, 8 Capítulos e Conclusão...');
+          draft.introduction = (await callGeminiAPI(`Escreva uma Introdução envolvente e editorial (~650 palavras, português brasileiro, apenas parágrafos) para "${draft.title}: ${draft.subtitle}". Sinopse: ${draft.synopsis}`, { useGrounding: true })).trim();
+          for (let i = 0; i < draft.chapters.length; i++) {
+            appendPipelineLog(`Redigindo Capítulo ${i + 1}/${draft.chapters.length}: ${draft.chapters[i].title}...`);
+            const chBody = await callGeminiAPI(`Escreva o texto completo do Capítulo ${i + 1} ("${draft.chapters[i].title}") do livro "${draft.title}" (${period}). Foco factual: ${draft.chapters[i].summary}. Escreva cerca de 850 palavras em português brasileiro natural, fluido e humano, dividido em parágrafos separados por linha em branco, sem inventar fatos nem repetir o resumo de outros capítulos.`, { useGrounding: true });
+            draft.chapters[i].content = chBody.trim();
+            await saveCreateState();
+          }
+          draft.conclusion = (await callGeminiAPI(`Escreva a Conclusão (~600 palavras, português brasileiro, apenas parágrafos) sintetizando os desdobramentos reais e o significado histórico de "${draft.title}".`, { useGrounding: false })).trim();
+          await setStep(5, 'done');
+        }
+
+        // STEP 7: Verificação de qualidade textual
+        if (startStep <= 6) {
+          await setStep(6, 'running');
+          appendPipelineLog('Etapa 7: Auditando qualidade textual, fluidez e ausência de repetições...');
+          const dupCheck = hasSubstantiveContent(draft);
+          if (!dupCheck) {
+            appendPipelineLog('Aviso: detectados trechos curtos; reforço será aplicado na etapa de paginação.');
+          } else {
+            appendPipelineLog('Qualidade estrutural e diversidade entre capítulos aprovadas.');
+          }
+          await setStep(6, 'done');
+        }
+
+        // STEP 8: Fatos e Fontes Reais
+        if (startStep <= 7) {
+          await setStep(7, 'running');
+          appendPipelineLog('Etapa 8: Verificando fatos, datas e compilando fontes bibliográficas reais...');
+          const res = await callGeminiAPI(`Para o livro histórico real "${draft.title}" sobre "${topic}" (${period}):
+1) Liste de 3 a 5 referências bibliográficas ou acervos institucionais REAIS e verificáveis (NUNCA invente autores, títulos ou URLs).
+2) Escreva "factNotes": uma nota objetiva distinguindo o que está plenamente documentado por fontes primárias e eventuais pontos debatidos ou incertos na historiografia.
+Responda em JSON válido: {"references":["..."],"factNotes":"..."}`, { useGrounding: true, expectJson: true });
+          const parsed = parseLooseJson(res);
+          draft.references = Array.isArray(parsed.references) ? parsed.references : [];
+          draft.factNotes = parsed.factNotes || 'Baseado em fontes históricas e registros institucionais verificáveis.';
+          await setStep(7, 'done');
+        }
+
+        // STEP 9: Capa Profissional
+        if (startStep <= 8) {
+          await setStep(8, 'running');
+          appendPipelineLog('Etapa 9: Projetando capa editorial individual (1200×1800 px)...');
+          const motifMap = {
+            'História do Brasil Profundo': 'brazil',
+            'Biografias Extraordinárias': 'portrait',
+            'Grandes Descobertas & Ciência': 'science',
+            'Mistérios Históricos Documentados': 'manuscript',
+            'Aventuras & Expedições Reais': 'compass',
+            'Momentos Decisivos da Humanidade': 'architecture'
+          };
+          draft.coverConfig.motif = motifMap[category] || 'compass';
+          getCoverDataUrl(draft, false);
+          await setStep(8, 'done');
+        }
+
+        // STEP 10: Montar E-book
+        if (startStep <= 9) {
+          await setStep(9, 'running');
+          appendPipelineLog('Etapa 10: Compilando folha de rosto, sumário automático e miolo A5...');
+          const lay = auditBookPagination(draft, false);
+          appendPipelineLog(`Estrutura compilada com ${lay.totalPages} páginas iniciais medidas.`);
+          await setStep(9, 'done');
+        }
+
+        // STEP 11: Verificar Paginação Real (Exatas 40 Páginas)
+        if (startStep <= 10) {
+          await setStep(10, 'running');
+          appendPipelineLog('Etapa 11: Ajustando e verificando paginação real até exatas 40 páginas A5...');
+          // Temporarily insert in books array if not present so autoReach40Pages finds it
+          const existingIdx = books.findIndex(b => b.id === draft.id);
+          if (existingIdx === -1) books.unshift(draft);
+          const finalLayout = await autoReach40Pages(draft.id, appendPipelineLog);
+          if (finalLayout.totalPages !== TARGET_PAGES) {
+            appendPipelineLog(`Atenção: atingiu ${finalLayout.totalPages} páginas. Você poderá fazer o ajuste fino final no Estúdio de Edição.`);
+          }
+          await setStep(10, 'done');
+        }
+
+        // STEP 12: Salvar e Publicar na Biblioteca
+        if (startStep <= 11) {
+          await setStep(11, 'running');
+          const finalLay = auditBookPagination(draft, true);
+          if (!books.some(b => b.id === draft.id)) books.unshift(draft);
+          await dbPutBook(draft);
+          renderAllViews();
+          appendPipelineLog(`Etapa 12 concluída! "${draft.title}" salvo na biblioteca (${finalLay.totalPages} págs. • Status: ${draft.status}).`);
+          await setStep(11, 'done');
+          showToast(`Livro "${draft.title}" criado e salvo na biblioteca!`, 'success');
+        }
+      } catch (err) {
+        const failedIdx = createState.stepStatus.findIndex(s => s === 'running');
+        if (failedIdx >= 0) await setStep(failedIdx, 'error');
+        appendPipelineLog(`ERRO na Etapa ${failedIdx + 1}: ${err.message}. O progresso anterior foi preservado; você pode retomar quando quiser.`);
+        showToast('Erro no fluxo: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function resumeCreatePipeline() {
+      const nextStep = Math.max(0, createState.lastCompletedStep + 1);
+      runCreatePipeline(nextStep);
+    }
+
+    async function createManualDraftBook() {
+      const topic = document.getElementById('newTopicInput').value.trim();
+      const category = document.getElementById('newCategorySelect').value;
+      const period = document.getElementById('newPeriodInput').value.trim() || 'Período a definir';
+      const price = Math.max(0, Number(document.getElementById('newPriceInput').value) || 24.90);
+      const angle = document.getElementById('newAngleInput').value.trim();
+      if (!topic) return showToast('Informe ao menos o tema/título para criar o rascunho.', 'error');
+
+      const uniq = checkTopicUniqueness(topic);
+      if (!uniq.unique) {
+        const matchName = uniq.matches[0].book.title;
+        if (!confirm(`Este tema tem semelhança com "${matchName}". Deseja criar mesmo assim com enfoque próprio?`)) return;
+      }
+
+      const nextNum = String(books.length + 1).padStart(3, '0');
+      const newBook = buildSeedBook({
+        title: topic,
+        subtitle: angle || `Investigação documental (${period})`,
+        category,
+        period,
+        price,
+        motif: MOTIFS[books.length % MOTIFS.length],
+        synopsis: `${topic} (${period}): projeto editorial criado no Estúdio JEUSUS É BOM para desenvolvimento documental aprofundado até 40 páginas verificadas.`,
+        chapters: Array.from({ length: 8 }, (_, i) => [
+          `Capítulo ${i + 1}: Eixo Temático ${i + 1}`,
+          `Desenvolvimento histórico da etapa ${i + 1} referente a ${topic}.`
+        ]),
+        refs: ['Insira aqui suas referências documentais e bibliográficas verificadas.'],
+        facts: 'Projeto manual em desenvolvimento: preencha e confira todas as datas e fontes primárias.'
+      }, books.length);
+
+      newBook.id = `jeb-${Date.now().toString(36)}`;
+      newBook.code = `JEB-${nextNum}`;
+      auditBookPagination(newBook, true);
+      books.unshift(newBook);
+      await dbPutBook(newBook);
+      renderAllViews();
+      showToast('Rascunho criado! Abrindo Estúdio Editorial para você editar ou expandir até 40 páginas.', 'success');
+      openBookEditor(newBook.id);
+    }
+
+    // -------------------------------------------------------------------------
+    // BATCH EXPANSION (EXPORTS VIEW)
+    // -------------------------------------------------------------------------
+    async function toggleBatchExpansion() {
+      const btn = document.getElementById('btnBatchExpand');
+      if (batchRunning) {
+        batchRunning = false;
+        btn.textContent = 'Parando após capítulo atual...';
+        return;
+      }
+      const cfg = getAISettings();
+      if (!cfg.apiKey) {
+        showToast('Configure sua chave Gemini em "Configurações & IA" antes de iniciar o lote.', 'error');
+        return switchView('settings');
+      }
+      const pending = books.filter(b => b.status !== 'concluido');
+      if (pending.length === 0) {
+        return showToast('Todos os livros da biblioteca já estão com 40 páginas verificadas!', 'success');
+      }
+      batchRunning = true;
+      btn.textContent = `Parar Lote (${pending.length} pendentes)`;
+      showToast(`Iniciando produção em lote de ${pending.length} obras até 40 páginas cada...`, 'info');
+
+      for (const b of pending) {
+        if (!batchRunning) break;
+        try {
+          await autoReach40Pages(b.id, (msg) => console.log('[LOTE]', msg));
+          renderExportTable();
+        } catch (err) {
+          showToast(`Erro no lote ao processar "${b.title}": ${err.message}`, 'error');
+          batchRunning = false;
+          break;
+        }
+      }
+      batchRunning = false;
+      btn.textContent = 'Iniciar Expansão em Lote (IA)';
+      renderAllViews();
+    }
+
+    // -------------------------------------------------------------------------
+    // UI RENDERERS: STATS, FEATURED, LIBRARY, EXPORT TABLE
+    // -------------------------------------------------------------------------
+    function switchView(viewName) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === viewName);
+      });
+      if (viewName === 'exports') renderExportTable();
+      if (viewName === 'library') renderLibrary();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateDashboardStats() {
+      const total = books.length;
+      const completed = books.filter(b => b.status === 'concluido').length;
+      const production = total - completed;
+      const totalPages = books.reduce((acc, b) => acc + (b.verifiedPages || 0), 0);
+
+      document.getElementById('navBookCount').textContent = total;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statCompleted').textContent = completed;
+      document.getElementById('statProduction').textContent = production;
+      document.getElementById('statPages').textContent = totalPages.toLocaleString('pt-BR');
+      document.getElementById('statTargetPages').textContent = `Meta coleção: ${(total * TARGET_PAGES).toLocaleString('pt-BR')} págs.`;
+    }
+
+    function renderBookCardHTML(book) {
+      const coverUrl = getCoverDataUrl(book, true);
+      const isDone = book.status === 'concluido';
+      const pct = Math.min(100, Math.round(((book.verifiedPages || 0) / TARGET_PAGES) * 100));
+      const barClass = book.verifiedPages === TARGET_PAGES ? 'exact' : book.verifiedPages > TARGET_PAGES ? 'over' : '';
+
+      return `
+        <article class="book-card" data-id="${escapeHtml(book.id)}">
+          <div class="card-top">
+            <div class="cover-thumb-wrap" onclick="openCoverLightbox('${escapeHtml(book.id)}')" title="Ampliar capa">
+              <img src="${coverUrl}" alt="Capa de ${escapeHtml(book.title)}" loading="lazy" />
+              <span class="cover-zoom-badge">Ampliar</span>
+            </div>
+            <div class="card-meta">
+              <div>
+                <div class="card-code-row">
+                  <span class="book-code">${escapeHtml(book.code)}</span>
+                  <span class="status-badge ${isDone ? 'status-concluido' : 'status-producao'}">
+                    ${isDone ? 'Concluído' : 'Em Produção'}
+                  </span>
+                </div>
+                <div class="card-cat-tag">${escapeHtml(book.category)}</div>
+                <h4 class="card-title" onclick="openBookDetail('${escapeHtml(book.id)}')">${escapeHtml(book.title)}</h4>
+                <p class="card-subtitle">${escapeHtml(book.subtitle)}</p>
+              </div>
+              <div class="price-inline" title="Editar preço em R$">
+                <span class="currency">R$</span>
+                <input type="number" step="0.10" min="0" value="${Number(book.price || 0).toFixed(2)}"
+                  onchange="updateBookPrice('${escapeHtml(book.id)}', this.value)" aria-label="Preço de ${escapeHtml(book.title)}" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <p class="card-synopsis">${escapeHtml(book.synopsis)}</p>
+            <div class="page-meter">
+              <div class="page-meter-head">
+                <span>Paginação Real A5</span>
+                <strong>${book.verifiedPages || 0} / 40 págs.</strong>
+              </div>
+              <div class="page-bar">
+                <div class="page-bar-fill ${barClass}" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-primary btn-xs" onclick="openReader('${escapeHtml(book.id)}')">Ler E-book</button>
+            <button class="btn btn-xs" onclick="openBookDetail('${escapeHtml(book.id)}')">Detalhes &amp; Copiar</button>
+            <button class="btn btn-xs" onclick="openBookEditor('${escapeHtml(book.id)}')">Editar</button>
+            <button class="btn btn-xs" onclick="exportBookPDF('${escapeHtml(book.id)}')">PDF</button>
+            <button class="btn btn-xs" onclick="exportBookEPUB('${escapeHtml(book.id)}')">EPUB</button>
+            <button class="btn btn-xs" onclick="downloadCoverImage('${escapeHtml(book.id)}','png')">Capa PNG</button>
+            <button class="btn btn-xs" onclick="downloadCoverImage('${escapeHtml(book.id)}','jpg')">Capa JPG</button>
+            <button class="btn btn-danger btn-xs" onclick="confirmDeleteBook('${escapeHtml(book.id)}')">Excluir</button>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('categoryPills');
+      const allCats = ['Todas', ...CATEGORIES];
+      container.innerHTML = allCats.map(cat => {
+        const count = cat === 'Todas' ? books.length : books.filter(b => b.category === cat).length;
+        return `<button class="cat-pill ${selectedCategory === cat ? 'active' : ''}" onclick="setCategoryFilter('${escapeHtml(cat)}')">${escapeHtml(cat)} (${count})</button>`;
+      }).join('');
+    }
+
+    function setCategoryFilter(cat) {
+      selectedCategory = cat;
+      renderCategoryPills();
+      renderLibrary();
+    }
+
+    function renderLibrary() {
+      const query = (document.getElementById('librarySearch')?.value || '').trim().toLowerCase();
+      const statusF = document.getElementById('statusFilter')?.value || 'all';
+      const sortF = document.getElementById('sortFilter')?.value || 'code';
+
+      let list = books.filter(b => {
+        if (selectedCategory !== 'Todas' && b.category !== selectedCategory) return false;
+        if (statusF === 'concluido' && b.status !== 'concluido') return false;
+        if (statusF === 'producao' && b.status === 'concluido') return false;
+        if (query) {
+          const hay = `${b.code} ${b.title} ${b.subtitle} ${b.category} ${b.period} ${b.synopsis}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      list = [...list].sort((a, b) => {
+        if (sortF === 'title') return a.title.localeCompare(b.title, 'pt-BR');
+        if (sortF === 'pages_desc') return (b.verifiedPages || 0) - (a.verifiedPages || 0);
+        if (sortF === 'price_asc') return (a.price || 0) - (b.price || 0);
+        if (sortF === 'price_desc') return (b.price || 0) - (a.price || 0);
+        return (a.code || '').localeCompare(b.code || '');
+      });
+
+      document.getElementById('libraryCountInfo').textContent = `Exibindo ${list.length} de ${books.length} obras da editora.`;
+      const grid = document.getElementById('libraryGrid');
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;padding:2.5rem;">Nenhum livro encontrado com os filtros atuais.</div>`;
+      } else {
+        grid.innerHTML = list.map(renderBookCardHTML).join('');
+      }
+    }
+
+    function renderDashboardFeatured() {
+      const grid = document.getElementById('dashboardFeaturedGrid');
+      const featured = books.slice(0, 6);
+      grid.innerHTML = featured.map(renderBookCardHTML).join('');
+    }
+
+    function renderExportTable() {
+      const tbody = document.getElementById('exportTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = books.map(b => `
+        <tr>
+          <td style="font-family:var(--font-mono);font-size:0.76rem;">${escapeHtml(b.code)}</td>
+          <td><strong>${escapeHtml(b.title)}</strong></td>
+          <td style="font-size:0.78rem;color:var(--ink-secondary);">${escapeHtml(b.category)}</td>
+          <td style="font-family:var(--font-mono);font-weight:600;">${b.verifiedPages || 0} / 40</td>
+          <td>
+            <span class="status-badge ${b.status === 'concluido' ? 'status-concluido' : 'status-producao'}">
+              ${b.status === 'concluido' ? 'Concluído' : 'Em Produção'}
+            </span>
+          </td>
+          <td style="font-family:var(--font-mono);">${formatBRL(b.price)}</td>
+          <td>
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+              <button class="btn btn-xs" onclick="exportBookPDF('${escapeHtml(b.id)}')">PDF</button>
+              <button class="btn btn-xs" onclick="exportBookEPUB('${escapeHtml(b.id)}')">EPUB</button>
+              <button class="btn btn-xs" onclick="downloadCoverImage('${escapeHtml(b.id)}','png')">PNG</button>
+              <button class="btn btn-xs" onclick="downloadCoverImage('${escapeHtml(b.id)}','jpg')">JPG</button>
+              ${b.status !== 'concluido' ? `<button class="btn btn-gold btn-xs" onclick="expandSingleFromUI('${escapeHtml(b.id)}')">Atingir 40p</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAllViews() {
+      updateDashboardStats();
+      renderDashboardFeatured();
+      renderCategoryPills();
+      renderLibrary();
+      if (document.getElementById('view-exports').classList.contains('active')) {
+        renderExportTable();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PRICE EDIT, DELETE, BACKUP & RESTORE
+    // -------------------------------------------------------------------------
+    async function updateBookPrice(bookId, rawValue) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const val = Math.max(0, Number(rawValue));
+      book.price = Number.isFinite(val) ? Number(val.toFixed(2)) : 19.90;
+      book.updatedAt = Date.now();
+      await dbPutBook(book);
+      showToast(`Preço de "${book.title}" salvo: ${formatBRL(book.price)}`, 'success');
+    }
+
+    async function confirmDeleteBook(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      if (!confirm(`Tem certeza que deseja excluir permanentemente "${book.title}" (${book.code}) da biblioteca?`)) return;
+      await dbDeleteBook(bookId);
+      books = books.filter(b => b.id !== bookId);
+      invalidateCoverCache(bookId);
+      renderAllViews();
+      showToast(`Obra "${book.title}" removida da biblioteca.`, 'info');
+    }
+
+    function exportLibraryBackupJSON() {
+      const payload = {
+        platform: 'JEUSUS É BOM',
+        exportedAt: new Date().toISOString(),
+        books
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `jeusus-e-bom-acervo-${new Date().toISOString().slice(0, 10)}.json`);
+      showToast('Backup completo da biblioteca exportado em JSON.', 'success');
+    }
+
+    async function importLibraryBackupJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const txt = await file.text();
+        const data = JSON.parse(txt);
+        const imported = Array.isArray(data.books) ? data.books : Array.isArray(data) ? data : null;
+        if (!imported || imported.length === 0) throw new Error('Arquivo JSON inválido.');
+        await dbClearBooks();
+        books = [];
+        for (const b of imported) {
+          auditBookPagination(b, false);
+          books.push(b);
+          await dbPutBook(b);
+        }
+        coverCache.clear();
+        renderAllViews();
+        showToast(`${books.length} livros importados com sucesso!`, 'success');
+      } catch (err) {
+        showToast('Erro ao importar backup: ' + err.message, 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function restoreDefaultCatalog50() {
+      if (!confirm('Restaurar o catálogo inicial com os 50 livros originais da JEUSUS É BOM? Isso substituirá alterações atuais.')) return;
+      await dbClearBooks();
+      coverCache.clear();
+      books = SEED_CATALOG_SPECS.map((spec, idx) => {
+        const b = buildSeedBook(spec, idx);
+        auditBookPagination(b, false);
+        return b;
+      });
+      for (const b of books) await dbPutBook(b);
+      renderAllViews();
+      showToast('Catálogo inicial de 50 obras restaurado!', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODALS: BOOK DETAILS, COPY BUTTONS, READER A5, EDITOR STUDIO
+    // -------------------------------------------------------------------------
+    function openModal(id) {
+      document.getElementById(id).classList.add('open');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    async function expandSingleFromUI(bookId) {
+      const cfg = getAISettings();
+      if (!cfg.apiKey) {
+        showToast('Para expandir automaticamente até 40 páginas, configure sua chave Gemini em Configurações & IA (ou edite manualmente no Estúdio).', 'info');
+        return switchView('settings');
+      }
+      showToast('Iniciando expansão editorial para exatas 40 páginas...', 'info');
+      try {
+        await autoReach40Pages(bookId, (msg) => showToast(msg, 'info'));
+        if (document.getElementById('bookDetailModal').classList.contains('open')) openBookDetail(bookId);
+        if (document.getElementById('editorModal').classList.contains('open')) openBookEditor(bookId);
+      } catch (err) {
+        showToast('Erro durante expansão: ' + err.message, 'error');
+      }
+    }
+
+    function openBookDetail(bookId) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const layout = auditBookPagination(book, true);
+      const coverUrl = getCoverDataUrl(book, false);
+      const tocText = layout.tocEntries.map(t => `${t.label} .......... pág. ${t.page}`).join('\n');
+      const chaptersText = (book.chapters || []).map((c, i) => `CAPÍTULO ${i + 1}: ${c.title}\n\n${c.content}`).join('\n\n---\n\n');
+      const fullContent = [
+        `${book.title}\n${book.subtitle}\nJEUSUS É BOM Editora Digital — ${book.period}\n`,
+        `SINOPSE\n${book.synopsis}\n`,
+        `SUMÁRIO\n${tocText}\n`,
+        `INTRODUÇÃO\n${book.introduction}\n`,
+        chaptersText,
+        `CONCLUSÃO\n${book.conclusion}\n`,
+        `REFERÊNCIAS\n${(book.references || []).join('\n')}`
+      ].join('\n\n====================\n\n');
+
+      // Store temporary copy map safely to avoid huge inline JS attributes
+      window._currentDetailCopy = {
+        title: book.title,
+        subtitle: book.subtitle,
+        synopsis: book.synopsis,
+        introduction: book.introduction,
+        toc: tocText,
+        chapters: chaptersText,
+        full: fullContent,
+        references: (book.references || []).join('\n'),
+        commercial: book.commercialDescription || '',
+        price: formatBRL(book.price),
+        allInfo: `Título: ${book.title}\nSubtítulo: ${book.subtitle}\nPreço: ${formatBRL(book.price)}\nPáginas Verificadas: ${layout.totalPages}\n\nDescrição Comercial:\n${book.commercialDescription}\n\nSinopse:\n${book.synopsis}`
+      };
+
+      document.getElementById('detailBookCode').textContent = `${book.code} • ${book.category} • ${book.period}`;
+      document.getElementById('detailModalTitle').textContent = book.title;
+
+      const body = document.getElementById('detailModalBody');
+      body.innerHTML = `
+        <div class="detail-grid">
+          <div class="cover-stage">
+            <img src="${coverUrl}" alt="Capa de ${escapeHtml(book.title)}" onclick="openCoverLightbox('${escapeHtml(book.id)}')" style="cursor:pointer" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.45rem;">
+              <button class="btn btn-primary btn-xs" onclick="downloadCoverImage('${escapeHtml(book.id)}','png')">Capa PNG</button>
+              <button class="btn btn-gold btn-xs" onclick="downloadCoverImage('${escapeHtml(book.id)}','jpg')">Capa JPG</button>
+              <button class="btn btn-xs" onclick="openCoverLightbox('${escapeHtml(book.id)}')">Ampliar Capa</button>
+              <button class="btn btn-xs" onclick="copyCoverImage('${escapeHtml(book.id)}')">Copiar Capa</button>
+            </div>
+            <button class="btn btn-xs" onclick="cycleBookCoverStyle('${escapeHtml(book.id)}', () => openBookDetail('${escapeHtml(book.id)}'))">Variar Paleta / Arte</button>
+            <div style="padding-top:0.5rem;border-top:1px solid var(--border-hairline);font-size:0.82rem;">
+              <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem;">
+                <span>Preço Editável:</span>
+                <strong style="font-family:var(--font-mono);">${formatBRL(book.price)}</strong>
+              </div>
+              <input type="number" step="0.10" min="0" class="input-field" style="width:100%;" value="${Number(book.price).toFixed(2)}"
+                onchange="updateBookPrice('${escapeHtml(book.id)}', this.value); openBookDetail('${escapeHtml(book.id)}')" />
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:1.1rem;">
+            <div class="panel" style="padding:1rem 1.2rem;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.6rem;">
+                <div>
+                  <span class="status-badge ${book.status === 'concluido' ? 'status-concluido' : 'status-producao'}">
+                    ${book.status === 'concluido' ? 'CONCLUÍDO — 40/40 PÁGINAS VERIFICADAS' : `EM PRODUÇÃO — ${layout.totalPages} / 40 PÁGINAS REAIS`}
+                  </span>
+                </div>
+                <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+                  ${book.status !== 'concluido' ? `<button class="btn btn-gold btn-xs" onclick="expandSingleFromUI('${escapeHtml(book.id)}')">Expandir p/ 40 Páginas (IA)</button>` : ''}
+                  <button class="btn btn-primary btn-xs" onclick="openReader('${escapeHtml(book.id)}')">Abrir Leitor A5</button>
+                  <button class="btn btn-xs" onclick="openBookEditor('${escapeHtml(book.id)}')">Editar Conteúdo</button>
+                </div>
+              </div>
+              <p style="font-size:0.88rem;color:var(--ink-secondary);"><em>${escapeHtml(book.subtitle)}</em></p>
+              <p style="font-size:0.86rem;margin-top:0.6rem;">${escapeHtml(book.synopsis)}</p>
+              <p style="font-size:0.8rem;color:var(--accent-gold-hover);margin-top:0.6rem;"><strong>Rigor Documental:</strong> ${escapeHtml(book.factNotes)}</p>
+            </div>
+
+            <div class="panel" style="padding:1rem 1.2rem;">
+              <strong style="font-family:var(--font-display);font-size:1.2rem;">Copiar Campos para Publicação e Venda</strong>
+              <div class="copy-grid">
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.title, 'Título')">Copiar Título</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.subtitle, 'Subtítulo')">Copiar Subtítulo</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.synopsis, 'Sinopse')">Copiar Sinopse</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.introduction, 'Introdução')">Copiar Introdução</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.toc, 'Sumário')">Copiar Sumário</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.chapters, 'Capítulos')">Copiar Capítulos</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.full, 'Conteúdo Completo')">Copiar Conteúdo Completo</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.references, 'Referências')">Copiar Referências</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.commercial, 'Descrição Comercial')">Copiar Desc. Comercial</button>
+                <button class="btn btn-xs" onclick="copyText(window._currentDetailCopy.price, 'Preço')">Copiar Preço (${formatBRL(book.price)})</button>
+                <button class="btn btn-gold btn-xs" style="grid-column:1/-1;" onclick="copyText(window._currentDetailCopy.allInfo, 'Ficha Editorial Completa')">Copiar Ficha Comercial + Preço + Sinopse</button>
+              </div>
+            </div>
+
+            <div class="panel" style="padding:1rem 1.2rem;">
+              <strong style="font-family:var(--font-display);font-size:1.2rem;">Sumário Paginado Real (${layout.totalPages} páginas)</strong>
+              <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.35rem;font-size:0.82rem;">
+                ${layout.tocEntries.map(e => `
+                  <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--border-hairline);padding-bottom:0.25rem;">
+                    <span>${escapeHtml(e.label)}</span>
+                    <span style="font-family:var(--font-mono);color:var(--accent-gold-hover);">pág. ${e.page}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detailModalFooter').innerHTML = `
+        <div style="font-size:0.8rem;color:var(--ink-secondary);">Exportação real verificada no formato A5 editorial:</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="exportBookPDF('${escapeHtml(book.id)}')">Baixar E-book PDF (${layout.totalPages} págs.)</button>
+          <button class="btn btn-emerald btn-sm" onclick="exportBookEPUB('${escapeHtml(book.id)}')">Baixar E-book EPUB</button>
+          <button class="btn btn-sm" onclick="closeModal('bookDetailModal')">Fechar</button>
+        </div>
+      `;
+      openModal('bookDetailModal');
+    }
+
+    // -------------------------------------------------------------------------
+    // READER MODAL (EXACT A5 PAGE VIEWER)
+    // -------------------------------------------------------------------------
+    let readerState = { bookId: null, pageIdx: 0, layout: null };
+
+    function openReader(bookId, startPageIdx = 0) {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      const layout = auditBookPagination(book, true);
+      readerState = { bookId, pageIdx: Math.min(startPageIdx, layout.pages.length - 1), layout };
+      document.getElementById('readerModalTitle').textContent = `Leitor A5 — ${book.title}`;
+      renderReaderPage();
+      openModal('readerModal');
+    }
+
+    function goReaderPage(delta) {
+      if (!readerState.layout) return;
+      const next = readerState.pageIdx + delta;
+      if (next < 0 || next >= readerState.layout.pages.length) return;
+      readerState.pageIdx = next;
+      renderReaderPage();
+    }
+
+    function renderReaderPage() {
+      const book = books.find(b => b.id === readerState.bookId);
+      const layout = readerState.layout;
+      const pg = layout.pages[readerState.pageIdx];
+      const body = document.getElementById('readerModalBody');
+
+      let sheetHtml = '';
+      if (pg.type === 'cover') {
+        sheetHtml = `<div class="a5-sheet cover-sheet"><img src="${getCoverDataUrl(book, false)}" alt="Capa" /></div>`;
+      } else if (pg.type === 'halftitle') {
+        sheetHtml = `
+          <div class="a5-sheet">
+            <div class="a5-content" style="display:flex;flex-direction:column;justify-content:center;text-align:center;">
+              <h4>${escapeHtml(book.title)}</h4>
+              <p style="font-family:var(--font-sans);font-size:0.78rem;color:var(--ink-secondary);text-indent:0;margin-top:2rem;">
+                JEUSUS É BOM — Editora Digital<br/>
+                Catálogo ${escapeHtml(book.code)} • ${escapeHtml(book.category)}<br/>
+                Paginação Real Verificada: ${layout.totalPages} páginas (${book.status === 'concluido' ? 'CONCLUÍDO' : 'EM PRODUÇÃO'})
+              </p>
+            </div>
+            <div class="a5-running-foot">2</div>
+          </div>`;
+      } else if (pg.type === 'titlepage') {
+        sheetHtml = `
+          <div class="a5-sheet">
+            <div class="a5-content" style="display:flex;flex-direction:column;justify-content:center;text-align:center;">
+              <div style="font-family:var(--font-sans);font-size:0.7rem;letter-spacing:0.15em;color:var(--accent-gold-hover);text-transform:uppercase;margin-bottom:1rem;">${escapeHtml(book.category)}</div>
+              <h4 style="text-align:center;font-size:1.9rem;">${escapeHtml(book.title)}</h4>
+              <p style="text-align:center;font-style:italic;text-indent:0;color:var(--ink-secondary);">${escapeHtml(book.subtitle)}</p>
+              <p style="text-align:center;font-family:var(--font-mono);font-size:0.78rem;text-indent:0;margin-top:2rem;">${escapeHtml(book.period)}</p>
+              <p style="text-align:center;font-weight:700;text-indent:0;margin-top:4rem;">JEUSUS É BOM</p>
+            </div>
+            <div class="a5-running-foot">3</div>
+          </div>`;
+      } else if (pg.type === 'synopsis') {
+        sheetHtml = `
+          <div class="a5-sheet">
+            <div class="a5-running-head"><span>Sinopse Editorial</span><span>${escapeHtml(book.code)}</span></div>
+            <div class="a5-content">
+              <h4>Sinopse</h4>
+              <p>${escapeHtml(book.synopsis)}</p>
+              <hr style="margin:1.2rem 0;border:none;border-top:1px solid var(--border-hairline);"/>
+              <p style="font-size:0.82rem;font-style:italic;text-indent:0;"><strong>Nota de Rigor Documental:</strong> ${escapeHtml(book.factNotes)}</p>
+            </div>
+            <div class="a5-running-foot">4</div>
+          </div>`;
+      } else if (pg.type === 'toc') {
+        sheetHtml = `
+          <div class="a5-sheet">
+            <div class="a5-running-head"><span>Sumário</span><span>Paginação Real</span></div>
+            <div class="a5-content">
+              <h4>Sumário</h4>
+              ${pg.tocEntries.map((t, i) => `
+                <div onclick="readerState.pageIdx=${t.page - 1};renderReaderPage();" style="cursor:pointer;display:flex;justify-content:space-between;padding:0.35rem 0;border-bottom:1px dashed #E5DDD0;font-size:0.84rem;">
+                  <span>${escapeHtml(t.label)}</span>
+                  <strong style="font-family:var(--font-mono);color:var(--accent-gold-hover);">${t.page}</strong>
+                </div>
+              `).join('')}
+            </div>
+            <div class="a5-running-foot">5</div>
+          </div>`;
+      } else {
+        // Reconstruct readable paragraphs from measured lines
+        let htmlContent = '';
+        let paraBuffer = [];
+        const flushPara = () => {
+          if (paraBuffer.length) {
+            htmlContent += `<p>${escapeHtml(paraBuffer.join(' '))}</p>`;
+            paraBuffer = [];
+          }
+        };
+        pg.items.forEach((it) => {
+          if (it.type === 'kicker') {
+            flushPara();
+            htmlContent += `<div style="font-family:var(--font-sans);font-size:0.68rem;letter-spacing:0.14em;color:var(--accent-gold-hover);font-weight:700;margin-bottom:0.25rem;">${escapeHtml(it.text)}</div>`;
+          } else if (it.type === 'heading') {
+            flushPara();
+            htmlContent += `<h4>${escapeHtml(it.text)}</h4>`;
+          } else if (it.type === 'body') {
+            if (it.isFirstLineOfPara) flushPara();
+            paraBuffer.push(it.text);
+          }
+        });
+        flushPara();
+
+        sheetHtml = `
+          <div class="a5-sheet">
+            <div class="a5-running-head"><span>${escapeHtml(book.title)}</span><span>${escapeHtml(pg.sectionTitle)}</span></div>
+            <div class="a5-content">${htmlContent}</div>
+            <div class="a5-running-foot">${pg.pageNumber}</div>
+          </div>`;
+      }
+
+      body.innerHTML = `
+        <div class="reader-shell">
+          <div class="reader-toolbar">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <button class="btn btn-sm" onclick="goReaderPage(-1)" ${readerState.pageIdx === 0 ? 'disabled' : ''}>← Anterior</button>
+              <span style="font-family:var(--font-mono);font-size:0.84rem;">Página <strong>${pg.pageNumber}</strong> de <strong>${layout.totalPages}</strong></span>
+              <button class="btn btn-sm" onclick="goReaderPage(1)" ${readerState.pageIdx >= layout.pages.length - 1 ? 'disabled' : ''}>Próxima →</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+              <select class="input-select" style="padding:0.35rem 0.6rem;font-size:0.8rem;" onchange="readerState.pageIdx=Number(this.value);renderReaderPage()">
+                ${layout.pages.map((p, i) => `<option value="${i}" ${i === readerState.pageIdx ? 'selected' : ''}>Pág. ${p.pageNumber} — ${escapeHtml(p.sectionTitle)}</option>`).join('')}
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="exportBookPDF('${escapeHtml(book.id)}')">Exportar PDF</button>
+            </div>
+          </div>
+          <div class="a5-viewport">${sheetHtml}</div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOK EDITOR STUDIO (LIVE SECTION EDITING + REAL PAGE METER)
+    // -------------------------------------------------------------------------
+    function openBookEditor(bookId, sectionKey = 'meta') {
+      const book = books.find(b => b.id === bookId);
+      if (!book) return;
+      currentEditingId = bookId;
+      currentEditorSection = sectionKey;
+      const layout = auditBookPagination(book, true);
+
+      document.getElementById('editorModalTitle').textContent = `Estúdio Editorial — ${book.title}`;
+      const navItems = [
+        { key: 'meta', label: 'Metadados, Preço & Tipografia' },
+        { key: 'intro', label: 'Introdução' },
+        ...(book.chapters || []).map((c, i) => ({ key: `ch-${i}`, label: `Cap. ${i + 1}: ${c.title.slice(0, 22)}` })),
+        { key: 'conclusion', label: 'Conclusão' },
+        { key: 'references', label: 'Referências & Rigor' }
+      ];
+
+      let mainEditorHtml = '';
+      if (sectionKey === 'meta') {
+        mainEditorHtml = `
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Título</label>
+              <input id="edTitle" class="input-field" value="${escapeHtml(book.title)}" />
+            </div>
+            <div class="form-group">
+              <label>Subtítulo</label>
+              <input id="edSubtitle" class="input-field" value="${escapeHtml(book.subtitle)}" />
+            </div>
+            <div class="form-group">
+              <label>Categoria</label>
+              <select id="edCategory" class="input-select">
+                ${CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${c === book.category ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Preço (R$)</label>
+              <input id="edPrice" type="number" step="0.10" min="0" class="input-field" value="${Number(book.price).toFixed(2)}" />
+            </div>
+            <div class="form-group">
+              <label>Tamanho da Fonte A5 (9.8 – 11.0 pt)</label>
+              <input id="edFontSize" type="number" step="0.1" min="9.8" max="11.0" class="input-field" value="${layout.typography.fontSizePt}" />
+            </div>
+            <div class="form-group">
+              <label>Entrelinha Editorial (1.44 – 1.62)</label>
+              <input id="edLineHeight" type="number" step="0.02" min="1.44" max="1.62" class="input-field" value="${layout.typography.lineHeight}" />
+            </div>
+            <div class="form-group full">
+              <label>Sinopse</label>
+              <textarea id="edSynopsis" class="input-area" rows="4">${escapeHtml(book.synopsis)}</textarea>
+            </div>
+            <div class="form-group full">
+              <label>Descrição Comercial</label>
+              <textarea id="edCommercial" class="input-area" rows="3">${escapeHtml(book.commercialDescription || '')}</textarea>
+            </div>
+          </div>
+        `;
+      } else if (sectionKey === 'intro') {
+        mainEditorHtml = `
+          <div class="form-group">
+            <label>Texto Integral da Introdução</label>
+            <textarea id="edSingleText" class="input-area" rows="16">${escapeHtml(book.introduction)}</textarea>
+          </div>
+        `;
+      } else if (sectionKey.startsWith('ch-')) {
+        const idx = Number(sectionKey.split('-')[1]);
+        const ch = book.chapters[idx];
+        mainEditorHtml = `
+          <div class="form-group">
+            <label>Título do Capítulo ${idx + 1}</label>
+            <input id="edChTitle" class="input-field" value="${escapeHtml(ch.title)}" />
+          </div>
+          <div class="form-group">
+            <label>Resumo Factual do Capítulo</label>
+            <input id="edChSummary" class="input-field" value="${escapeHtml(ch.summary || '')}" />
+          </div>
+          <div class="form-group">
+            <label>Conteúdo do Capítulo ${idx + 1} (separe parágrafos com linha em branco)</label>
+            <textarea id="edChContent" class="input-area" rows="14">${escapeHtml(ch.content || '')}</textarea>
+          </div>
+        `;
+      } else if (sectionKey === 'conclusion') {
+        mainEditorHtml = `
+          <div class="form-group">
+            <label>Texto Integral da Conclusão</label>
+            <textarea id="edSingleText" class="input-area" rows="16">${escapeHtml(book.conclusion)}</textarea>
+          </div>
+        `;
+      } else if (sectionKey === 'references') {
+        mainEditorHtml = `
+          <div class="form-group">
+            <label>Referências Bibliográficas (uma por linha)</label>
+            <textarea id="edRefs" class="input-area" rows="9">${escapeHtml((book.references || []).join('\n'))}</textarea>
+          </div>
+          <div class="form-group">
+            <label>Nota de Rigor Documental (Fatos Documentados vs. Incertezas)</label>
+            <textarea id="edFactNotes" class="input-area" rows="5">${escapeHtml(book.factNotes || '')}</textarea>
+          </div>
+        `;
+      }
+
+      document.getElementById('editorModalBody').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;padding:0.75rem 1rem;background:var(--bg-card);border:1px solid var(--border-hairline);border-radius:10px;">
+          <div>
+            <strong>Paginação Real Atual:</strong>
+            <span style="font-family:var(--font-mono);font-size:0.95rem;margin-left:0.4rem;">${layout.totalPages} / 40 páginas</span>
+            <span class="status-badge ${book.status === 'concluido' ? 'status-concluido' : 'status-producao'}" style="margin-left:0.5rem;">
+              ${book.status === 'concluido' ? 'CONCLUÍDO' : 'EM PRODUÇÃO'}
+            </span>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button class="btn btn-gold btn-xs" onclick="expandSingleFromUI('${escapeHtml(book.id)}')">Auto-Ajustar p/ 40 Páginas (IA)</button>
+            <button class="btn btn-xs" onclick="saveCurrentEditorSection(false); openReader('${escapeHtml(book.id)}')">Pré-visualizar A5</button>
+          </div>
+        </div>
+        <div class="editor-layout">
+          <div class="editor-sidebar">
+            ${navItems.map(n => `
+              <button class="editor-nav-item ${n.key === sectionKey ? 'active' : ''}" onclick="saveCurrentEditorSection(false); openBookEditor('${escapeHtml(book.id)}', '${n.key}')">
+                ${escapeHtml(n.label)}
+              </button>
+            `).join('')}
+            <div style="margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-hairline);font-size:0.72rem;color:var(--ink-muted);">
+              <strong>Mapa de Páginas:</strong><br/>
+              ${layout.sectionStats.map(s => `${escapeHtml(s.label)}: ${s.pageCount}p (p.${s.startPage})`).join('<br/>')}
+            </div>
+          </div>
+          <div class="panel">${mainEditorHtml}</div>
+        </div>
+      `;
+
+      document.getElementById('editorModalFooter').innerHTML = `
+        <div style="font-size:0.8rem;color:var(--ink-secondary);">Alterações são recalculadas instantaneamente pelo motor A5.</div>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="btn btn-primary btn-sm" onclick="saveCurrentEditorSection(true)">Salvar e Recalcular Páginas</button>
+          <button class="btn btn-sm" onclick="closeModal('editorModal')">Fechar</button>
+        </div>
+      `;
+
+      openModal('editorModal');
+    }
+
+    async function saveCurrentEditorSection(notify = true) {
+      const book = books.find(b => b.id === currentEditingId);
+      if (!book) return;
+      const key = currentEditorSection;
+
+      if (key === 'meta') {
+        const t = document.getElementById('edTitle');
+        if (t) {
+          book.title = t.value.trim() || book.title;
+          book.subtitle = document.getElementById('edSubtitle').value.trim();
+          book.category = document.getElementById('edCategory').value;
+          book.price = Math.max(0, Number(document.getElementById('edPrice').value) || 0);
+          book.typography.fontSizePt = Number(document.getElementById('edFontSize').value) || 10.5;
+          book.typography.lineHeight = Number(document.getElementById('edLineHeight').value) || 1.54;
+          book.synopsis = document.getElementById('edSynopsis').value.trim();
+          book.commercialDescription = document.getElementById('edCommercial').value.trim();
+          invalidateCoverCache(book.id);
+        }
+      } else if (key === 'intro') {
+        const el = document.getElementById('edSingleText');
+        if (el) book.introduction = el.value.trim();
+      } else if (key.startsWith('ch-')) {
+        const idx = Number(key.split('-')[1]);
+        const titleEl = document.getElementById('edChTitle');
+        if (titleEl && book.chapters[idx]) {
+          book.chapters[idx].title = titleEl.value.trim();
+          book.chapters[idx].summary = document.getElementById('edChSummary').value.trim();
+          book.chapters[idx].content = document.getElementById('edChContent').value.trim();
+        }
+      } else if (key === 'conclusion') {
+        const el = document.getElementById('edSingleText');
+        if (el) book.conclusion = el.value.trim();
+      } else if (key === 'references') {
+        const el = document.getElementById('edRefs');
+        if (el) {
+          book.references = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+          book.factNotes = document.getElementById('edFactNotes').value.trim();
+        }
+      }
+
+      book.updatedAt = Date.now();
+      const layout = auditBookPagination(book, true);
+      renderAllViews();
+      if (notify) {
+        openBookEditor(book.id, key);
+        showToast(`Salvo! Paginação real atualizada: ${layout.totalPages} / 40 páginas.`, 'success');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOTSTRAP APPLICATION
+    // -------------------------------------------------------------------------
+    async function bootstrapApp() {
+      try {
+        db = await openDB();
+        const stored = await dbGetAllBooks();
+        if (stored.length === 0) {
+          books = SEED_CATALOG_SPECS.map((spec, idx) => {
+            const b = buildSeedBook(spec, idx);
+            auditBookPagination(b, false);
+            return b;
+          });
+          for (const b of books) await dbPutBook(b);
+        } else {
+          books = stored.sort((a, b) => (a.code || '').localeCompare(b.code || ''));
+          for (const b of books) auditBookPagination(b, false);
+        }
+        refreshAIStatusUI();
+        await loadCreateState();
+        renderAllViews();
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao inicializar banco local: ' + err.message, 'error');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', bootstrapApp);
+  </script>
+</body>
+</html>
